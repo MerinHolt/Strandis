@@ -208,6 +208,7 @@ pub async fn save_settings(
         port,
         password_mode: mode,
         permanent_password_configured: false,
+        prevent_sleep: true,
     })
     .await
     .expect("save settings")

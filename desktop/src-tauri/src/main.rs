@@ -10,12 +10,17 @@
 mod commands_client;
 mod commands_host;
 mod commands_settings;
+mod commands_system;
 mod commands_update;
 mod events;
+mod shell_state;
+mod tray;
 
 use std::sync::Arc;
 
+use shell_state::ShellState;
 use strandis_core::{Core, CoreConfig};
+use strandis_win32::KeepAwake;
 
 /// Builds the shared core handle before the Tauri runtime starts.
 ///
@@ -35,10 +40,20 @@ fn main() {
     let core = initialize_core();
     let bridge_core = Arc::clone(&core);
     let shutdown_core = Arc::clone(&core);
+    let keep_awake = match KeepAwake::start() {
+        Ok(keep_awake) => Some(keep_awake),
+        Err(error) => {
+            eprintln!("[strandis] keep-awake unavailable: {error}");
+            None
+        }
+    };
+    let shell_state = Arc::new(ShellState::new(keep_awake));
+    let setup_shell = Arc::clone(&shell_state);
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(core)
+        .manage(shell_state)
         .invoke_handler(tauri::generate_handler![
             commands_host::host_get_status,
             commands_host::host_start,
@@ -69,9 +84,27 @@ fn main() {
             commands_client::client_subscribe_video,
             commands_update::update_check,
             commands_update::update_install,
+            commands_system::autostart_get,
+            commands_system::autostart_set,
         ])
         .setup(move |app| {
-            events::spawn_event_bridge(app.handle().clone(), Arc::clone(&bridge_core));
+            let handle = app.handle().clone();
+            if let Err(error) =
+                tray::build(&handle, Arc::clone(&bridge_core), Arc::clone(&setup_shell))
+            {
+                eprintln!("[strandis] failed to build tray icon: {error}");
+            }
+            events::spawn_event_bridge(handle, Arc::clone(&bridge_core), Arc::clone(&setup_shell));
+            let settings_core = Arc::clone(&bridge_core);
+            let settings_shell = Arc::clone(&setup_shell);
+            tauri::async_runtime::spawn(async move {
+                match settings_core.settings_get().await {
+                    Ok(settings) => settings_shell.set_prevent_sleep(settings.prevent_sleep),
+                    Err(error) => {
+                        eprintln!("[strandis] failed to load settings for keep-awake: {error}");
+                    }
+                }
+            });
             Ok(())
         });
 

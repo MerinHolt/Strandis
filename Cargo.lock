@@ -3210,6 +3210,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strandis-core",
+ "strandis-win32",
  "tauri",
  "tauri-build",
  "tauri-plugin-updater",
@@ -3244,6 +3245,7 @@ dependencies = [
  "jpeg-encoder",
  "windows",
  "windows-sys 0.61.2",
+ "winreg",
 ]
 
 [[package]]

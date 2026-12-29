@@ -111,8 +111,28 @@ async function runSettings(task: () => Promise<Settings>): Promise<Result<Settin
   }
 }
 
-export function saveSettings(settings: Settings): Promise<Result<Settings>> {
-  return runSettings(() => api.settingsSave(settings));
+let settingsSaveQueue: Promise<void> = Promise.resolve();
+
+export function updateSettings(patch: Partial<Settings>): Promise<Result<Settings>> {
+  const run = async (): Promise<Result<Settings>> => {
+    const current = state.settings;
+    if (current === null) {
+      return {
+        ok: false,
+        error: {
+          code: 'settingsUnavailable',
+          message: 'Settings are not available: local core is disconnected.',
+        },
+      };
+    }
+    return runSettings(() => api.settingsSave({ ...current, ...patch }));
+  };
+  const result = settingsSaveQueue.then(run, run);
+  settingsSaveQueue = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
 }
 
 export function setPermanentPassword(password: string): Promise<Result<Settings>> {
@@ -121,6 +141,28 @@ export function setPermanentPassword(password: string): Promise<Result<Settings>
 
 export function clearPermanentPassword(): Promise<Result<Settings>> {
   return runSettings(() => api.settingsClearPermanentPassword());
+}
+
+// ---------------------------------------------------------------------------
+// Windows integration actions.
+// ---------------------------------------------------------------------------
+
+async function runAutostart(task: () => Promise<boolean>): Promise<Result<boolean>> {
+  try {
+    const value = await task();
+    markCoreOnline();
+    return ok(value);
+  } catch (error) {
+    return fail<boolean>(error);
+  }
+}
+
+export function getAutostart(): Promise<Result<boolean>> {
+  return runAutostart(() => api.autostartGet());
+}
+
+export function setAutostart(enabled: boolean): Promise<Result<boolean>> {
+  return runAutostart(() => api.autostartSet(enabled));
 }
 
 // ---------------------------------------------------------------------------

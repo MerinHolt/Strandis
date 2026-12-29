@@ -13,6 +13,7 @@ mod dxgi_session;
 mod gdi;
 mod surface;
 
+pub mod autostart;
 pub mod backend;
 pub mod capture;
 pub mod codec;
@@ -21,9 +22,11 @@ pub mod input;
 pub mod monitor;
 pub mod network;
 pub mod paths;
+pub mod power;
 pub mod security;
 pub mod worker;
 
+pub use autostart::{autostart_enabled, format_autostart_command, set_autostart};
 pub use backend::{
     CaptureBackend, CaptureBackendPreference, CaptureDiagnostics, MonitorCaptureConfig,
 };
@@ -43,5 +46,6 @@ pub use monitor::{
 };
 pub use network::{default_route_is_tun, list_adapters, local_ipv4_addresses, AdapterInfo};
 pub use paths::{known_folder_local_app_data, known_folder_roaming_app_data};
+pub use power::KeepAwake;
 pub use security::ensure_user_only_directory;
 pub use worker::{CaptureWorker, CaptureWorkerConfig, CapturedFrameData, WorkerCounters};

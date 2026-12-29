@@ -47,6 +47,7 @@ export interface Settings {
   port: number;
   passwordMode: PasswordMode;
   permanentPasswordConfigured: boolean;
+  preventSleep: boolean;
 }
 
 export interface SavedHost {
@@ -216,37 +217,9 @@ export function subscribeStrandisEvents(handler: (event: StrandisEvent) => void)
   });
 }
 
-// ---------------------------------------------------------------------------
-// GitHub auto-update commands.
-// ---------------------------------------------------------------------------
-
-export interface UpdateInfo {
-  currentVersion: string;
-  latestVersion: string | null;
-  available: boolean;
-  notes: string | null;
-  publishedAt: string | null;
-  repository: string;
-}
-
-export interface UpdateProgress {
-  downloadedBytes: number;
-  totalBytes: number | null;
-}
-
-export function updateCheck(): Promise<UpdateInfo> {
-  return invoke<UpdateInfo>('update_check');
-}
-
-export function updateInstall(): Promise<void> {
-  return invoke<void>('update_install');
-}
-
-export function subscribeUpdateProgress(handler: (progress: UpdateProgress) => void): Promise<() => void> {
-  return listen<UpdateProgress>('strandis://update-progress', (event) => {
-    handler(event.payload);
-  });
-}
+// GitHub auto-update commands live in ./apiUpdate and are re-exported here.
+export { subscribeUpdateProgress, updateCheck, updateInstall } from './apiUpdate';
+export type { UpdateInfo, UpdateProgress } from './apiUpdate';
 
 // ---------------------------------------------------------------------------
 // Host commands.
@@ -302,6 +275,15 @@ export function settingsSetPermanentPassword(password: string): Promise<Settings
 
 export function settingsClearPermanentPassword(): Promise<Settings> {
   return invoke<Settings>('settings_clear_permanent_password');
+}
+
+// Windows integration commands.
+export function autostartGet(): Promise<boolean> {
+  return invoke<boolean>('autostart_get');
+}
+
+export function autostartSet(enabled: boolean): Promise<boolean> {
+  return invoke<boolean>('autostart_set', { enabled });
 }
 
 // ---------------------------------------------------------------------------

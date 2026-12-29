@@ -55,6 +55,9 @@ jobs:
         working-directory: desktop
         run: npm run typecheck
 
+      - name: Verify pinned updater minisign public key
+        run: node .github/scripts/verify-minisign.mjs --check-pubkey
+
       - name: Check repository invariants
         shell: pwsh
         run: pwsh -NoProfile -File tools/check-invariants.ps1

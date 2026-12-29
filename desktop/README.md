@@ -2,7 +2,7 @@
 
 Strandis Desktop is the web renderer for the Strandis LAN-only remote desktop client. It is a
 Vue 3 + TypeScript (strict) + Vite + SCSS single-page application that talks to a local Tauri v2
-shell exclusively through the IPC contract implemented in `src/api.ts`.
+shell exclusively through the IPC contract implemented in `src/api.ts` and `src/apiUpdate.ts`.
 
 This directory contains the renderer only (`desktop/`). The Tauri shell (Rust, `src-tauri/`,
 window configuration, capabilities and CSP) is owned by a separate workstream and is not generated
@@ -53,7 +53,7 @@ object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 
 `style-src 'unsafe-inline'` is required only for dynamic inline `style` attributes (canvas
 aspect-fit sizing, progress widths). The shell also needs `core:event:default` permission so the
-renderer can call `listen('strandis://event')`.
+renderer can call `listen('strandis://event')` and `listen('strandis://update-progress')`.
 
 ## Structure
 
@@ -67,8 +67,9 @@ desktop/
     main.ts                  Creates the Vue app and loads the stylesheets
     App.vue                  App shell: sidebar, core banner, four screens, toast stack
     api.ts                   Exact Tauri IPC contract, error normalization, event listener
+    apiUpdate.ts             GitHub auto-update commands and progress listener (re-exported by api.ts)
     store.ts                 Reactive singleton state, bootstrap, event bridge, toasts
-    actions.ts               UI-callable actions returning Result<T> / StrandisError | null
+    actions.ts               UI-callable actions returning Result<T> / StrandisError | null; settings saves serialized
     invite.ts                Invite URI parser + host input normalization
     keymap.ts                Supported key codes (from protocol/keymap.json), UTF-8 splitting
     input.ts                 Pointer/wheel/text translation helpers
@@ -96,7 +97,9 @@ Every source file (`.ts`, `.vue`, `.scss`, `.html`) stays at or below 400 lines.
 - **Session (`SessionScreen`)**: live remote canvas with toolbar (stream config, text mode,
   disconnect), or waiting/error cards, or the host-side panel when the local host is running.
 - **Settings (`SettingsScreen`)**: host name/port/password mode, permanent password management,
-  saved hosts trust management, history management, about card.
+  Windows integration card (`SystemIntegrationCard`: autostart toggle that retries the read on
+  error, prevent-sleep toggle, offline/disabled states), saved hosts trust management, history
+  management, about card.
 
 All user-facing strings are Russian and live in components or `labels.ts` / `clientErrors.ts`.
 Code comments, identifiers and this document are English.
@@ -119,6 +122,9 @@ Code comments, identifiers and this document are English.
   unhandled.
 - Toasts are bounded to 5 with per-level auto-dismiss timers (5 s info/success, 7 s warn, 9 s error).
 - History is capped at 200 entries in the renderer (`HISTORY_LIMIT`).
+- `updateSettings(patch)` merges the patch into `state.settings` and serializes every
+  `settings_save` call through a FIFO queue, so rapid toggles (such as prevent sleep) cannot
+  race each other.
 
 ### Trust and connect rules
 
@@ -171,7 +177,9 @@ interface StrandisError {
 
 ### Event stream
 
-- One listener: `listen<StrandisEvent>('strandis://event', ...)` — permission `core:event:default`.
+- One core-event listener: `listen<StrandisEvent>('strandis://event', ...)` — permission
+  `core:event:default`. (Update progress uses a separate `strandis://update-progress` listener in
+  `apiUpdate.ts`.)
 - Envelope:
 
 ```ts
@@ -250,6 +258,7 @@ interface Settings {
   port: number;
   passwordMode: PasswordMode;
   permanentPasswordConfigured: boolean;
+  preventSleep: boolean; // default true; missing field in legacy JSON means true
 }
 
 interface SavedHost {
@@ -298,6 +307,8 @@ type InputEvent =
 
 ### Commands
 
+The renderer invokes 31 async Tauri commands in total.
+
 Host:
 
 | Command | Arguments | Returns |
@@ -319,6 +330,31 @@ Settings:
 | `settings_save` | `{ settings: Settings }` | `Settings` |
 | `settings_set_permanent_password` | `{ password: string }` | `Settings` |
 | `settings_clear_permanent_password` | — | `Settings` |
+
+Windows integration:
+
+| Command | Arguments | Returns |
+| --- | --- | --- |
+| `autostart_get` | — | `boolean` |
+| `autostart_set` | `{ enabled: boolean }` | `boolean` |
+
+- `autostart_set` writes the per-user registry value
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Strandis` = quoted path of the current
+  executable (or removes it when disabled) and returns the resulting state. `autostart_get`
+  returns `true` only when the stored value matches the current executable path
+  (case-insensitive).
+- `preventSleep` in `Settings` is persisted in `settings.json`. The shell keeps the system and
+  display awake only while the host is running and `preventSleep` is `true`.
+
+Updates (IPC lives in `apiUpdate.ts`, re-exported by `api.ts`):
+
+| Command | Arguments | Returns |
+| --- | --- | --- |
+| `update_check` | — | `UpdateInfo` |
+| `update_install` | — | `void` |
+
+While `update_install` downloads, the shell emits `strandis://update-progress` with
+`{ downloadedBytes: number, totalBytes: number | null }`.
 
 Saved hosts and history:
 

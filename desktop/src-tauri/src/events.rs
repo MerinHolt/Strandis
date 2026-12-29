@@ -6,6 +6,8 @@ use strandis_core::{Core, EventEnvelope};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::broadcast::error::RecvError;
 
+use crate::shell_state::{host_running_from_envelope, ShellState};
+
 /// Event name the renderer subscribes to via `listen('strandis://event')`.
 pub const EVENT_NAME: &str = "strandis://event";
 
@@ -26,19 +28,25 @@ fn classify(result: Result<EventEnvelope, RecvError>) -> NextAction {
     }
 }
 
-fn emit_envelope(app: &AppHandle, envelope: EventEnvelope) {
+fn emit_envelope(app: &AppHandle, shell: &ShellState, envelope: EventEnvelope) {
+    if let Some(running) = host_running_from_envelope(&envelope) {
+        shell.set_host_running(running);
+    }
     if let Err(error) = app.emit(EVENT_NAME, envelope) {
         eprintln!("[strandis] failed to emit {EVENT_NAME}: {error}");
     }
 }
 
 /// Subscribes to the core event bus and emits every envelope to the renderer.
-pub fn spawn_event_bridge(app: AppHandle, core: Arc<Core>) {
+///
+/// `hostStatus` envelopes also keep the shell's keep-awake state in sync with
+/// the host lifecycle, including stops initiated outside the renderer.
+pub fn spawn_event_bridge(app: AppHandle, core: Arc<Core>, shell: Arc<ShellState>) {
     let mut receiver = core.subscribe_events();
     tauri::async_runtime::spawn(async move {
         loop {
             match classify(receiver.recv().await) {
-                NextAction::Emit(envelope) => emit_envelope(&app, envelope),
+                NextAction::Emit(envelope) => emit_envelope(&app, &shell, envelope),
                 NextAction::Continue => continue,
                 NextAction::Stop => break,
             }

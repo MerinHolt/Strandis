@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import Icon from './Icon.vue';
-import { saveSettings } from '@/actions';
+import { updateSettings } from '@/actions';
 import { isValidHostName, isValidPort } from '@/format';
 import { passwordModeLabel } from '@/labels';
 import { pushToast, state } from '@/store';
@@ -22,15 +22,35 @@ const permanentWarning = computed(
   () => passwordMode.value === 'permanent' && settings.value?.permanentPasswordConfigured !== true,
 );
 
+interface SettingsSnapshot {
+  hostName: string;
+  portText: string;
+  passwordMode: PasswordMode;
+}
+
+let previousSettings: SettingsSnapshot | null = null;
+
 watch(
   settings,
   (value) => {
     if (!value) return;
-    hostName.value = value.hostName;
-    portText.value = String(value.port);
-    passwordMode.value = value.passwordMode;
-    hostError.value = '';
-    portError.value = '';
+    const next: SettingsSnapshot = {
+      hostName: value.hostName,
+      portText: String(value.port),
+      passwordMode: value.passwordMode,
+    };
+    if (previousSettings === null) {
+      hostName.value = next.hostName;
+      portText.value = next.portText;
+      passwordMode.value = next.passwordMode;
+      hostError.value = '';
+      portError.value = '';
+    } else {
+      if (hostName.value === previousSettings.hostName) hostName.value = next.hostName;
+      if (portText.value === previousSettings.portText) portText.value = next.portText;
+      if (passwordMode.value === previousSettings.passwordMode) passwordMode.value = next.passwordMode;
+    }
+    previousSettings = next;
   },
   { immediate: true },
 );
@@ -51,17 +71,15 @@ async function save(): Promise<void> {
     : 'Имя компьютера должно содержать от 1 до 64 символов и не содержать управляющих символов.';
   portError.value = port === null ? 'Порт должен быть целым числом от 1 до 65535.' : '';
   if (hostError.value || portError.value || port === null) return;
-  const current = settings.value;
-  if (!current) {
+  if (!settings.value) {
     pushToast('error', 'Настройки недоступны: нет связи с локальным ядром.');
     return;
   }
   saving.value = true;
-  const result = await saveSettings({
+  const result = await updateSettings({
     hostName: trimmedName,
     port,
     passwordMode: passwordMode.value,
-    permanentPasswordConfigured: current.permanentPasswordConfigured,
   });
   saving.value = false;
   if (result.ok) {

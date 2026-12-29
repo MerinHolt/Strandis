@@ -144,7 +144,7 @@ Configure these under **Settings -> Secrets and variables -> Actions** of the pu
 | `ANDROID_KEY_ALIAS` | Key alias (`STRANDIS_KEY_ALIAS`) | `.secrets/android/release-signing.properties` |
 | `ANDROID_KEY_PASSWORD` | Key password (`STRANDIS_KEY_PASSWORD`) | `.secrets/android/release-signing.properties` |
 
-The minisign public key corresponding to `TAURI_SIGNING_PRIVATE_KEY` must match `plugins.updater.pubkey` in `desktop/src-tauri/tauri.conf.json`. The updater plugin's IPC permissions (`updater:*`) are not exposed in `desktop/src-tauri/capabilities/default.json`: the renderer may only call the app's own `update_check` and `update_install` Rust commands, and it never passes URLs or file paths; those are resolved on the Rust side.
+The minisign public key corresponding to `TAURI_SIGNING_PRIVATE_KEY` must match `plugins.updater.pubkey` in `desktop/src-tauri/tauri.conf.json` and the pinned fingerprint checked by `.github/scripts/verify-minisign.mjs` (see "Release verification pins" below). The updater plugin's IPC permissions (`updater:*`) are not exposed in `desktop/src-tauri/capabilities/default.json`: the renderer may only call the app's own `update_check` and `update_install` Rust commands, and it never passes URLs or file paths; those are resolved on the Rust side.
 
 ### Creating the secrets with the GitHub CLI
 
@@ -179,7 +179,7 @@ Keep offline backups of `.secrets/updater/strandis.key`, `.secrets/updater/passw
 
 ### Signing key rotation
 
-- **Tauri updater key**: installed desktop copies only trust the public key compiled into them. Rotating the key pair requires generating a new key, posting the new private key/password, updating the public key in `tauri.conf.json`, and shipping a release signed with the new key. Clients running an older build verify with the old embedded public key, so they will reject updates signed with the new key; plan rotation as a deliberate migration (optionally keep a bridge release signed with the old key that embeds the new public key before switching signing).
+- **Tauri updater key**: installed desktop copies only trust the public key compiled into them. Rotating the key pair requires generating a new key, posting the new private key/password, updating the public key in `tauri.conf.json`, updating the pinned fingerprint and key id in `.github/scripts/verify-minisign.mjs`, and shipping a release signed with the new key. Clients running an older build verify with the old embedded public key, so they will reject updates signed with the new key; plan rotation as a deliberate migration (optionally keep a bridge release signed with the old key that embeds the new public key before switching signing).
 - **Android keystore**: Android only installs an update when the APK signing certificate matches the installed app. Losing or replacing the keystore means existing users cannot update in place and must uninstall and reinstall (losing app data unless exported). Back up the keystore and passwords; never regenerate it for convenience. Also note the CI workflow rejects debug-signed APKs.
 - Rotating any secret in GitHub Actions only affects future workflow runs.
 
@@ -195,7 +195,7 @@ Keep offline backups of `.secrets/updater/strandis.key`, `.secrets/updater/passw
    ```
 
 4. The `Release` workflow runs:
-   - `desktop`: validates the tag, installs and builds `desktop/`, runs invariants, `cargo fmt --check`, Clippy with `-D warnings`, `cargo test --workspace`, patches the Tauri version, builds the NSIS installer with updater signing, generates `latest.json`, and uploads the `desktop-release` artifact.
+   - `desktop`: validates the tag, installs and builds `desktop/`, runs invariants, `cargo fmt --check`, Clippy with `-D warnings`, `cargo test --workspace`, patches the Tauri version, builds the NSIS installer with updater signing, generates `latest.json`, verifies the `.sig` and `latest.json` signatures against the pinned minisign public key, and uploads the `desktop-release` artifact.
    - `android`: validates the tag, installs Android SDK `platforms;android-37.0` and `build-tools;36.0.0`, decodes the keystore to `$RUNNER_TEMP`, runs `:app:testReleaseUnitTest :app:assembleRelease` with the tag version and `versionCode`, verifies the APK with `apksigner` (rejecting debug certificates) and `zipalign`, uploads the `android-release` artifact, and removes the decoded keystore in an `if: always()` step.
    - `publish`: waits for both jobs, re-validates the tag format independently, checks out the tag (`persist-credentials: false`), verifies the exact five asset names (`Strandis_X.Y.Z_x64-setup.exe`, its non-empty `.sig`, `latest.json`, `Strandis-X.Y.Z.apk`, and `Strandis-X.Y.Z.apk.sha256`) including `sha256sum -c` for the APK sidecar, creates the GitHub Release for the tag (or reuses it on a re-run) and uploads all five assets. The release is neither a draft nor a pre-release, so `/releases/latest` resolves to it.
 5. Watch the workflow run and confirm the release page lists the installer, its `.sig`, `latest.json`, the APK, and the `.sha256` sidecar.
@@ -215,6 +215,14 @@ Keep offline backups of `.secrets/updater/strandis.key`, `.secrets/updater/passw
 - Do not publish pre-releases or drafts for versions that should reach users: GitHub's `latest` endpoints ignore pre-releases and drafts, so the apps would keep seeing the previous release (or a 404 on the first release).
 - To ship a fix, create a new higher tag; never move an existing tag. Moving a tag would leave release assets and `latest.json` inconsistent with what clients already downloaded.
 - If a release is broken, publish a new fixed version as soon as possible; there is no client-side downgrade path.
+
+### Release verification pins
+
+The release workflow fails closed if a signing identity changes silently:
+
+- **Desktop minisign key**: `.github/scripts/verify-minisign.mjs` verifies the installer `.sig` file and the `latest.json` signature against `plugins.updater.pubkey` in `desktop/src-tauri/tauri.conf.json`, and also requires that embedded key to match a hard-pinned SHA-256 fingerprint of the decoded 42-byte public key blob (`c3137dd365acfd3ff9c752e208be995aebe914c1da7e93fcc6b79da8755a63e9`) and key id (`118e9ecee1b9dfe0`). If `EXPECTED_MINISIGN_PUBKEY_SHA256` is set in the environment, it must equal the pinned fingerprint and cannot override it. An unexpected key fails with an `unexpected minisign public key` error before any signature is accepted. `node .github/scripts/verify-minisign.mjs --check-pubkey` validates the config alone (no release artifacts needed).
+- **Android signing certificate**: the `Verify APK signature and alignment` step in `.github/workflows/release.yml` runs `apksigner` and requires every signer certificate SHA-256 digest to equal the pinned value `89fe796b0b88d3cbce0f0d4ac2d00c7045d4f45a0ab3c38a8b16410a898a2610` while rejecting debug certificates.
+- Updating either pin (for example during key rotation) must be a deliberate, reviewed code change paired with the corresponding key change.
 
 ### First release / Wave 1 migration
 

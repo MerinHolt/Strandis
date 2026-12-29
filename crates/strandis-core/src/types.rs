@@ -1,4 +1,4 @@
-﻿//! Serde data-transfer types shared with the Tauri shell (camelCase wire).
+//! Serde data-transfer types shared with the Tauri shell (camelCase wire).
 
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -64,6 +64,8 @@ pub struct Settings {
     pub port: u16,
     pub password_mode: PasswordMode,
     pub permanent_password_configured: bool,
+    #[serde(default = "crate::settings::default_prevent_sleep")]
+    pub prevent_sleep: bool,
 }
 
 /// Saved host entry with a pinned certificate fingerprint.

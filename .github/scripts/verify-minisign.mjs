@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 // Verify Tauri updater artifacts against the minisign public key embedded in
 // desktop/src-tauri/tauri.conf.json. Uses only Node.js built-in modules.
+//
+// Defense in depth: the embedded minisign public key must also match a pinned
+// fingerprint and key id below. Changing both the signing key and the embedded
+// public key in tauri.conf.json therefore fails verification until this pin is
+// updated deliberately. EXPECTED_MINISIGN_PUBKEY_SHA256 is optional and may
+// only repeat the pinned value; it cannot override it.
 
 import { createHash, createPublicKey, timingSafeEqual, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -13,12 +19,21 @@ const UNTRUSTED_PREFIX = 'untrusted comment: ';
 const TRUSTED_PREFIX = 'trusted comment: ';
 const INSTALLER_NAME_PATTERN = /^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$/;
 
+// SHA-256 of the 42-byte decoded minisign public key blob.
+const PINNED_PUBKEY_SHA256 = 'c3137dd365acfd3ff9c752e208be995aebe914c1da7e93fcc6b79da8755a63e9';
+// Minisign key id as shown in the public key comment (big-endian hex).
+const PINNED_KEY_ID_HEX = '118e9ecee1b9dfe0';
+
 function parseArgs(argv) {
   const options = {};
   for (let index = 0; index < argv.length; index++) {
     const flag = argv[index];
     if (flag === '--help' || flag === '-h') {
       options.help = true;
+      continue;
+    }
+    if (flag === '--check-pubkey') {
+      options['check-pubkey'] = true;
       continue;
     }
     if (!['--version', '--stage-dir', '--config'].includes(flag)) {
@@ -73,7 +88,32 @@ function loadPublicKey(pubkeyField) {
   const rawPublicKey = blob.subarray(10, 42);
   const spki = Buffer.concat([ED25519_SPKI_PREFIX, rawPublicKey]);
   const publicKey = createPublicKey({ key: spki, format: 'der', type: 'spki' });
-  return { keyId, keyIdHex: keyId.toString('hex'), publicKey };
+  return {
+    keyId,
+    keyIdHex: keyId.toString('hex'),
+    keyIdDisplayHex: Buffer.from(keyId).reverse().toString('hex'),
+    pubkeySha256: createHash('sha256').update(blob).digest('hex'),
+    publicKey,
+  };
+}
+
+function assertPinnedPublicKey(publicKeyInfo) {
+  const override = (process.env.EXPECTED_MINISIGN_PUBKEY_SHA256 ?? '').trim().toLowerCase();
+  if (override !== '' && override !== PINNED_PUBKEY_SHA256) {
+    throw new Error(
+      `EXPECTED_MINISIGN_PUBKEY_SHA256 '${override}' does not match pinned minisign public key sha256:${PINNED_PUBKEY_SHA256}`,
+    );
+  }
+  if (publicKeyInfo.pubkeySha256 !== PINNED_PUBKEY_SHA256) {
+    throw new Error(
+      `unexpected minisign public key: sha256:${publicKeyInfo.pubkeySha256} (key id ${publicKeyInfo.keyIdDisplayHex}) does not match pinned sha256:${PINNED_PUBKEY_SHA256} (key id ${PINNED_KEY_ID_HEX})`,
+    );
+  }
+  if (publicKeyInfo.keyIdDisplayHex !== PINNED_KEY_ID_HEX) {
+    throw new Error(
+      `unexpected minisign key id ${publicKeyInfo.keyIdDisplayHex}; expected pinned key id ${PINNED_KEY_ID_HEX}`,
+    );
+  }
 }
 
 function canonicalizeSignature(value, label) {
@@ -155,7 +195,19 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
     console.log(
-      'Usage: node .github/scripts/verify-minisign.mjs [--version X.Y.Z] [--stage-dir DIR] [--config FILE]',
+      'Usage: node .github/scripts/verify-minisign.mjs [--version X.Y.Z] [--stage-dir DIR] [--config FILE] [--check-pubkey]',
+    );
+    return;
+  }
+  const configPath = (
+    args.config ?? process.env.TAURI_CONFIG ?? 'desktop/src-tauri/tauri.conf.json'
+  ).trim();
+  const config = JSON.parse(readFileSync(configPath, 'utf8'));
+  const publicKeyInfo = loadPublicKey(config?.plugins?.updater?.pubkey);
+  assertPinnedPublicKey(publicKeyInfo);
+  if (args['check-pubkey']) {
+    console.log(
+      `PASS: ${configPath} updater minisign public key matches pinned sha256:${publicKeyInfo.pubkeySha256} (key id ${publicKeyInfo.keyIdDisplayHex})`,
     );
     return;
   }
@@ -167,12 +219,6 @@ function main() {
     throw new Error(`invalid version '${version}'`);
   }
   const stageDir = (args['stage-dir'] ?? process.env.STAGE_DIR ?? 'desktop-release').trim();
-  const configPath = (
-    args.config ?? process.env.TAURI_CONFIG ?? 'desktop/src-tauri/tauri.conf.json'
-  ).trim();
-
-  const config = JSON.parse(readFileSync(configPath, 'utf8'));
-  const publicKeyInfo = loadPublicKey(config?.plugins?.updater?.pubkey);
 
   const installerName = `Strandis_${version}_x64-setup.exe`;
   const installerPath = join(stageDir, installerName);
@@ -210,7 +256,7 @@ function main() {
   }
 
   console.log(
-    `PASS: ${installerName} (${installer.length} bytes) matches minisign key ${publicKeyInfo.keyIdHex}`,
+    `PASS: ${installerName} (${installer.length} bytes) matches minisign key ${publicKeyInfo.keyIdDisplayHex}`,
   );
   console.log(
     `PASS: ${installerName}.sig and latest.json signature verified (alg=${sigParsed.alg})`,

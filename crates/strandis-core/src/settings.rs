@@ -19,6 +19,7 @@ struct StoredSettings {
     host_name: String,
     port: u16,
     password_mode: PasswordMode,
+    prevent_sleep: bool,
 }
 
 impl Default for StoredSettings {
@@ -27,8 +28,14 @@ impl Default for StoredSettings {
             host_name: DEFAULT_HOST_NAME.to_string(),
             port: DEFAULT_PORT,
             password_mode: DEFAULT_PASSWORD_MODE,
+            prevent_sleep: default_prevent_sleep(),
         }
     }
+}
+
+/// Default for the sleep-prevention setting, also used for legacy IPC payloads.
+pub(crate) fn default_prevent_sleep() -> bool {
+    true
 }
 
 /// Default host display name.
@@ -47,6 +54,7 @@ fn defaults() -> Settings {
         port: DEFAULT_PORT,
         password_mode: DEFAULT_PASSWORD_MODE,
         permanent_password_configured: false,
+        prevent_sleep: default_prevent_sleep(),
     }
 }
 
@@ -64,6 +72,7 @@ pub fn load_settings(data_dir: &Path) -> Settings {
             port: file.port,
             password_mode: file.password_mode,
             permanent_password_configured: false,
+            prevent_sleep: file.prevent_sleep,
         },
         JsonLoad::Corrupt(_) => {
             storage::quarantine_corrupt(&path);
@@ -99,6 +108,7 @@ pub fn save_settings(data_dir: &Path, settings: &Settings) -> Result<Settings, S
         host_name: settings.host_name.clone(),
         port: settings.port,
         password_mode: settings.password_mode,
+        prevent_sleep: settings.prevent_sleep,
     };
     storage::write_json_atomic(&data_dir.join(SETTINGS_FILE), &stored)
         .map_err(|error| StrandisError::internal(format!("unable to save settings: {error}")))?;
@@ -107,6 +117,7 @@ pub fn save_settings(data_dir: &Path, settings: &Settings) -> Result<Settings, S
         port: settings.port,
         password_mode: settings.password_mode,
         permanent_password_configured: configured,
+        prevent_sleep: settings.prevent_sleep,
     })
 }
 
@@ -143,6 +154,7 @@ mod tests {
         assert_eq!(settings.port, DEFAULT_PORT);
         assert_eq!(settings.password_mode, PasswordMode::Approval);
         assert!(!settings.permanent_password_configured);
+        assert!(settings.prevent_sleep);
     }
 
     #[test]
@@ -157,6 +169,7 @@ mod tests {
         assert_eq!(settings.host_name, "Desk");
         assert_eq!(settings.port, 8123);
         assert_eq!(settings.password_mode, PasswordMode::Session);
+        assert!(settings.prevent_sleep);
     }
 
     #[test]
@@ -167,7 +180,48 @@ mod tests {
         assert_eq!(settings.host_name, "Desk");
         assert_eq!(settings.port, DEFAULT_PORT);
         assert_eq!(settings.password_mode, PasswordMode::Approval);
+        assert!(settings.prevent_sleep);
         assert!(temp.path.join(SETTINGS_FILE).exists());
+    }
+
+    #[test]
+    fn prevent_sleep_false_round_trips() {
+        let temp = TempData::new("prevent-sleep-false");
+        let saved = save_settings(
+            &temp.path,
+            &Settings {
+                host_name: "Desk".to_string(),
+                port: 8123,
+                password_mode: PasswordMode::Approval,
+                permanent_password_configured: false,
+                prevent_sleep: false,
+            },
+        )
+        .expect("save settings");
+        assert!(!saved.prevent_sleep);
+        let stored = fs::read_to_string(temp.path.join(SETTINGS_FILE)).unwrap();
+        assert!(stored.contains("\"preventSleep\":false"));
+        let loaded = load_settings(&temp.path);
+        assert!(!loaded.prevent_sleep);
+        assert_eq!(loaded.port, 8123);
+    }
+
+    #[test]
+    fn ipc_settings_payload_defaults_prevent_sleep() {
+        let legacy: Settings = serde_json::from_str(
+            r#"{"hostName":"Desk","port":8123,"passwordMode":"session","permanentPasswordConfigured":false}"#,
+        )
+        .expect("legacy payload deserializes");
+        assert_eq!(legacy.host_name, "Desk");
+        assert_eq!(legacy.port, 8123);
+        assert_eq!(legacy.password_mode, PasswordMode::Session);
+        assert!(legacy.prevent_sleep);
+
+        let explicit: Settings = serde_json::from_str(
+            r#"{"hostName":"Desk","port":8123,"passwordMode":"session","permanentPasswordConfigured":false,"preventSleep":false}"#,
+        )
+        .expect("explicit payload deserializes");
+        assert!(!explicit.prevent_sleep);
     }
 
     #[test]

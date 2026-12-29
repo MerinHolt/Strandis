@@ -76,6 +76,7 @@ async fn permanent_password_auth_limiter_and_reset() {
             port,
             password_mode: PasswordMode::Permanent,
             permanent_password_configured: false,
+            prevent_sleep: true,
         })
         .await
         .unwrap();

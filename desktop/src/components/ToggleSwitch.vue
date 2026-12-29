@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue';
+import { computed, useId } from 'vue';
 
 const props = withDefaults(
   defineProps<{
@@ -7,8 +7,10 @@ const props = withDefaults(
     label: string;
     description?: string;
     disabled?: boolean;
+    busy?: boolean;
+    describedBy?: string;
   }>(),
-  { description: '', disabled: false },
+  { description: '', disabled: false, busy: false, describedBy: '' },
 );
 
 const emit = defineEmits<{
@@ -18,14 +20,29 @@ const emit = defineEmits<{
 const labelId = useId();
 const descId = useId();
 
+const describedByAttr = computed(() => {
+  const ids: string[] = [];
+  if (props.description) ids.push(descId);
+  if (props.describedBy) ids.push(props.describedBy);
+  return ids.length > 0 ? ids.join(' ') : undefined;
+});
+
 function toggle(): void {
-  if (props.disabled) return;
+  if (props.disabled || props.busy) return;
   emit('update:modelValue', !props.modelValue);
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (!props.busy) return;
+  if (event.key === ' ' || event.key === 'Enter' || event.key === 'Spacebar') {
+    event.preventDefault();
+    event.stopPropagation();
+  }
 }
 </script>
 
 <template>
-  <div class="toggle" :class="{ 'toggle--disabled': disabled }">
+  <div class="toggle" :class="{ 'toggle--disabled': disabled || busy }">
     <span class="toggle__text">
       <span :id="labelId" class="toggle__label">{{ label }}</span>
       <span v-if="description" :id="descId" class="toggle__desc">{{ description }}</span>
@@ -37,9 +54,12 @@ function toggle(): void {
       :class="{ 'toggle__track--on': modelValue }"
       :aria-checked="modelValue"
       :aria-labelledby="labelId"
-      :aria-describedby="description ? descId : undefined"
+      :aria-describedby="describedByAttr"
+      :aria-disabled="busy ? 'true' : undefined"
+      :aria-busy="busy ? 'true' : undefined"
       :disabled="disabled"
       @click="toggle"
+      @keydown="onKeydown"
     >
       <span class="toggle__thumb" aria-hidden="true"></span>
     </button>
@@ -98,6 +118,10 @@ function toggle(): void {
 
 .toggle__track:disabled {
   cursor: not-allowed;
+}
+
+.toggle__track[aria-disabled='true']:not(:disabled) {
+  cursor: progress;
 }
 
 .toggle__thumb {

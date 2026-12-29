@@ -13,6 +13,7 @@ fn settings(host_name: &str, port: u16, mode: PasswordMode) -> Settings {
         port,
         password_mode: mode,
         permanent_password_configured: false,
+        prevent_sleep: true,
     }
 }
 
@@ -27,6 +28,7 @@ async fn settings_defaults_and_validation() {
     assert_eq!(initial.port, 7443);
     assert_eq!(initial.password_mode, PasswordMode::Approval);
     assert!(!initial.permanent_password_configured);
+    assert!(initial.prevent_sleep);
 
     let bad_port = expect_error(
         core.settings_save(settings("Desk", 0, PasswordMode::Session))

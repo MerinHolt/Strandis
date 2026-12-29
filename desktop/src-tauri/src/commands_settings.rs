@@ -5,6 +5,8 @@ use std::sync::Arc;
 use strandis_core::{Core, HistoryEntry, SavedHost, Settings, StrandisError};
 use tauri::State;
 
+use crate::shell_state::ShellState;
+
 #[tauri::command]
 pub async fn settings_get(core: State<'_, Arc<Core>>) -> Result<Settings, StrandisError> {
     core.settings_get().await
@@ -13,9 +15,12 @@ pub async fn settings_get(core: State<'_, Arc<Core>>) -> Result<Settings, Strand
 #[tauri::command]
 pub async fn settings_save(
     core: State<'_, Arc<Core>>,
+    shell: State<'_, Arc<ShellState>>,
     settings: Settings,
 ) -> Result<Settings, StrandisError> {
-    core.settings_save(settings).await
+    let saved = core.settings_save(settings).await?;
+    shell.set_prevent_sleep(saved.prevent_sleep);
+    Ok(saved)
 }
 
 #[tauri::command]

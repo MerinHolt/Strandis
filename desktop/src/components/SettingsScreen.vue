@@ -2,6 +2,7 @@
 import StatusPill from './StatusPill.vue';
 import HostSettingsForm from './HostSettingsForm.vue';
 import PasswordSettingsCard from './PasswordSettingsCard.vue';
+import SystemIntegrationCard from './SystemIntegrationCard.vue';
 import SavedHostsManager from './SavedHostsManager.vue';
 import AboutCard from './AboutCard.vue';
 import UpdateCard from './UpdateCard.vue';
@@ -15,8 +16,8 @@ import HistoryCard from './HistoryCard.vue';
         <p class="eyebrow">Настройки</p>
         <h1>Настройки</h1>
         <p>
-          Параметры хоста на этом компьютере, постоянный пароль, сохранённые хосты и журнал подключений. Все данные
-          хранятся локально.
+          Параметры хоста на этом компьютере, постоянный пароль, интеграция с Windows, сохранённые хосты и журнал
+          подключений. Все данные хранятся локально.
         </p>
       </div>
       <StatusPill tone="neutral" :dot="false">Локальные данные</StatusPill>
@@ -26,6 +27,7 @@ import HistoryCard from './HistoryCard.vue';
       <div class="settings__col stack stack--lg">
         <HostSettingsForm />
         <PasswordSettingsCard />
+        <SystemIntegrationCard />
       </div>
       <div class="settings__col stack stack--lg">
         <SavedHostsManager />

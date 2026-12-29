@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import Icon from './Icon.vue';
-import { rotateHostPassword, saveSettings } from '@/actions';
+import { rotateHostPassword, updateSettings } from '@/actions';
 import { copyToClipboard } from '@/clipboard';
 import { pushToast, state } from '@/store';
 import type { PasswordMode } from '@/api';
@@ -43,12 +43,7 @@ async function enableApproval(): Promise<void> {
     return;
   }
   switchBusy.value = true;
-  const result = await saveSettings({
-    hostName: current.hostName,
-    port: current.port,
-    passwordMode: 'approval',
-    permanentPasswordConfigured: current.permanentPasswordConfigured,
-  });
+  const result = await updateSettings({ passwordMode: 'approval' });
   switchBusy.value = false;
   if (result.ok) {
     pushToast(
