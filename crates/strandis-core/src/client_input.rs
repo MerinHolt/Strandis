@@ -209,12 +209,7 @@ impl InputState {
                 self.held_keys.insert(code.to_string());
                 true
             }
-            KeyAction::Up => {
-                if !self.held_keys.remove(code) {
-                    return false;
-                }
-                true
-            }
+            KeyAction::Up => self.held_keys.remove(code),
         }
     }
 
