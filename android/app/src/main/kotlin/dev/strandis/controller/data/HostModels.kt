@@ -27,6 +27,7 @@ data class HistoryEntry(
 data class SavedHostsDocument(
     val hosts: List<SavedHost> = emptyList(),
     val history: List<HistoryEntry> = emptyList(),
+    val control: ControlSettings = ControlSettings(),
 )
 
 object HistoryResult {
@@ -53,8 +54,12 @@ internal fun SavedHostsDocument.sanitized(): SavedHostsDocument {
     val cleanHistory = history
         .filter { it.host.isNotBlank() && it.port in 1..65535 && it.at > 0 }
         .take(MAX_HISTORY)
-    return SavedHostsDocument(cleanHosts, cleanHistory)
+    return SavedHostsDocument(cleanHosts, cleanHistory, control.sanitized())
 }
+
+/** Applies sanitized control preferences while keeping saved hosts and history intact. */
+internal fun SavedHostsDocument.withControl(control: ControlSettings): SavedHostsDocument =
+    copy(control = control.sanitized()).sanitized()
 
 const val MAX_HISTORY = 200
 private const val MAX_HOSTS = 200

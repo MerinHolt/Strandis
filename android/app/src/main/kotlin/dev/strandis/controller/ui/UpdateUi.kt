@@ -3,16 +3,13 @@ package dev.strandis.controller.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,99 +48,101 @@ fun UpdateBanner(
     if (dismissedVersion == version) return
     val context = LocalContext.current
     val canInstall = rememberCanInstall(controller)
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .glassSurface(
+                shape = GlassCardShape,
+                fill = GlassFill,
+                border = GlassBorder,
+                elevation = 10.dp,
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            when (state) {
-                is UpdateUiState.Available -> {
-                    Text(
-                        text = stringResource(R.string.update_available_banner, state.info.versionName),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Button(onClick = { controller.download() }) {
-                            Text(stringResource(R.string.update_button))
-                        }
-                        TextButton(onClick = { dismissedVersion = version }) {
-                            Text(stringResource(R.string.update_later_button))
-                        }
+        when (state) {
+            is UpdateUiState.Available -> {
+                BannerTitle(text = stringResource(R.string.update_available_banner, state.info.versionName))
+                BannerActions {
+                    GlassPrimaryButton(onClick = { controller.download() }) {
+                        Text(stringResource(R.string.update_button))
+                    }
+                    GlassGhostButton(onClick = { dismissedVersion = version }) {
+                        Text(stringResource(R.string.update_later_button))
                     }
                 }
-                is UpdateUiState.Downloading -> DownloadProgress(state = state)
-                is UpdateUiState.DownloadError -> {
+            }
+            is UpdateUiState.Downloading -> DownloadProgress(state = state)
+            is UpdateUiState.DownloadError -> {
+                Text(
+                    text = state.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                BannerActions {
+                    GlassPrimaryButton(onClick = { controller.download() }) {
+                        Text(stringResource(R.string.update_retry_button))
+                    }
+                    GlassGhostButton(onClick = { dismissedVersion = version }) {
+                        Text(stringResource(R.string.update_later_button))
+                    }
+                }
+            }
+            is UpdateUiState.ReadyToInstall -> {
+                BannerTitle(text = stringResource(R.string.update_ready_banner, state.info.versionName))
+                if (state.installError != null) {
                     Text(
-                        text = state.message,
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = state.installError,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Button(onClick = { controller.download() }) {
-                            Text(stringResource(R.string.update_retry_button))
-                        }
-                        TextButton(onClick = { dismissedVersion = version }) {
-                            Text(stringResource(R.string.update_later_button))
-                        }
-                    }
                 }
-                is UpdateUiState.ReadyToInstall -> {
+                if (!canInstall) {
                     Text(
-                        text = stringResource(R.string.update_ready_banner, state.info.versionName),
-                        style = MaterialTheme.typography.titleSmall,
+                        text = stringResource(R.string.update_permission_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = StrandisInk.Tertiary,
                     )
-                    if (state.installError != null) {
+                }
+                BannerActions {
+                    GlassPrimaryButton(onClick = { controller.install(context) }) {
                         Text(
-                            text = state.installError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                            stringResource(
+                                if (state.installError != null) {
+                                    R.string.update_retry_button
+                                } else {
+                                    R.string.update_install_button
+                                },
+                            ),
                         )
                     }
-                    if (!canInstall) {
-                        Text(
-                            text = stringResource(R.string.update_permission_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Button(onClick = { controller.install(context) }) {
-                            Text(
-                                stringResource(
-                                    if (state.installError != null) {
-                                        R.string.update_retry_button
-                                    } else {
-                                        R.string.update_install_button
-                                    },
-                                ),
-                            )
-                        }
-                        TextButton(onClick = { dismissedVersion = version }) {
-                            Text(stringResource(R.string.update_later_button))
-                        }
+                    GlassGhostButton(onClick = { dismissedVersion = version }) {
+                        Text(stringResource(R.string.update_later_button))
                     }
                 }
-                else -> Unit
             }
+            else -> Unit
         }
     }
+}
+
+@Composable
+private fun BannerTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = StrandisInk.Primary,
+    )
+}
+
+@Composable
+private fun BannerActions(content: @Composable RowScope.() -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
 @Composable
@@ -156,122 +155,104 @@ fun UpdateSettingsCard(
     val context = LocalContext.current
     val canInstall = rememberCanInstall(controller)
     val busy = state is UpdateUiState.Checking || state is UpdateUiState.Downloading
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    GlassCard(modifier = modifier) {
+        GlassSectionTitle(text = stringResource(R.string.update_title))
+        GlassHint(text = stringResource(R.string.update_current_version, BuildConfig.VERSION_NAME))
         Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = stringResource(R.string.update_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                text = stringResource(R.string.update_current_version, BuildConfig.VERSION_NAME),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                when (val snapshot = state) {
-                    is UpdateUiState.Idle -> Unit
-                    is UpdateUiState.Checking -> {
-                        val checkingDescription =
-                            stringResource(R.string.update_checking_progress_cd)
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .semantics { contentDescription = checkingDescription },
-                                strokeWidth = 2.dp,
-                            )
-                            Text(
-                                text = stringResource(R.string.update_checking),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                    is UpdateUiState.UpToDate -> Text(
-                        text = stringResource(R.string.update_up_to_date),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    is UpdateUiState.Available -> AvailableSection(
-                        state = snapshot,
-                        onDownload = { controller.download() },
-                    )
-                    is UpdateUiState.Downloading -> DownloadProgress(state = snapshot)
-                    is UpdateUiState.ReadyToInstall -> {
-                        Text(
-                            text = stringResource(
-                                R.string.update_ready_detail,
-                                snapshot.info.versionName,
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
+            when (val snapshot = state) {
+                is UpdateUiState.Idle -> Unit
+                is UpdateUiState.Checking -> {
+                    val checkingDescription = stringResource(R.string.update_checking_progress_cd)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .semantics { contentDescription = checkingDescription },
+                            color = StrandisInk.Primary,
+                            trackColor = GlassTrack,
+                            strokeWidth = 2.dp,
                         )
-                        if (snapshot.installError != null) {
-                            Text(
-                                text = snapshot.installError,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                        if (!canInstall) {
-                            Text(
-                                text = stringResource(R.string.update_permission_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.tertiary,
-                            )
-                        }
-                        Button(onClick = { controller.install(context) }) {
-                            Text(
-                                stringResource(
-                                    if (snapshot.installError != null) {
-                                        R.string.update_retry_button
-                                    } else {
-                                        R.string.update_install_button
-                                    },
-                                ),
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.update_checking),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = StrandisInk.Secondary,
+                        )
                     }
-                    is UpdateUiState.CheckError -> Text(
+                }
+                is UpdateUiState.UpToDate -> Text(
+                    text = stringResource(R.string.update_up_to_date),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = StrandisInk.Secondary,
+                )
+                is UpdateUiState.Available -> AvailableSection(
+                    state = snapshot,
+                    onDownload = { controller.download() },
+                )
+                is UpdateUiState.Downloading -> DownloadProgress(state = snapshot)
+                is UpdateUiState.ReadyToInstall -> {
+                    Text(
+                        text = stringResource(R.string.update_ready_detail, snapshot.info.versionName),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = StrandisInk.Secondary,
+                    )
+                    if (snapshot.installError != null) {
+                        Text(
+                            text = snapshot.installError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (!canInstall) {
+                        Text(
+                            text = stringResource(R.string.update_permission_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
+                    GlassPrimaryButton(onClick = { controller.install(context) }) {
+                        Text(
+                            stringResource(
+                                if (snapshot.installError != null) {
+                                    R.string.update_retry_button
+                                } else {
+                                    R.string.update_install_button
+                                },
+                            ),
+                        )
+                    }
+                }
+                is UpdateUiState.CheckError -> Text(
+                    text = snapshot.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                is UpdateUiState.DownloadError -> {
+                    Text(
                         text = snapshot.message,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
-                    is UpdateUiState.DownloadError -> {
-                        Text(
-                            text = snapshot.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        Button(onClick = { controller.download() }) {
-                            Text(stringResource(R.string.update_retry_button))
-                        }
+                    GlassPrimaryButton(onClick = { controller.download() }) {
+                        Text(stringResource(R.string.update_retry_button))
                     }
                 }
             }
-            Button(
-                onClick = { controller.check() },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.update_check_button))
-            }
-            Text(
-                text = stringResource(R.string.update_auto_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
+        GlassPrimaryButton(
+            onClick = { controller.check() },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.update_check_button))
+        }
+        GlassHint(text = stringResource(R.string.update_auto_note))
     }
 }

@@ -1,9 +1,6 @@
 package dev.strandis.controller.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,17 +37,19 @@ internal fun AvailableSection(
     Text(
         text = stringResource(R.string.update_available, info.versionName),
         style = MaterialTheme.typography.bodyMedium,
+        color = StrandisInk.Secondary,
     )
     val notes = boundedNotes(info.notes)
     if (notes.isNotEmpty()) {
         Text(
             text = stringResource(R.string.update_notes_title),
             style = MaterialTheme.typography.labelLarge,
+            color = StrandisInk.Primary,
         )
         Text(
             text = notes,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = StrandisInk.Tertiary,
         )
     }
     val published = formatPublishedDate(info.publishedAt)
@@ -58,10 +57,10 @@ internal fun AvailableSection(
         Text(
             text = stringResource(R.string.update_published_at, published),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = StrandisInk.Tertiary,
         )
     }
-    Button(onClick = onDownload) {
+    GlassPrimaryButton(onClick = onDownload) {
         Text(stringResource(R.string.update_button))
     }
 }
@@ -77,6 +76,7 @@ internal fun DownloadProgress(state: UpdateUiState.Downloading) {
             stringResource(R.string.update_downloading)
         },
         style = MaterialTheme.typography.bodyMedium,
+        color = StrandisInk.Secondary,
     )
     val progressModifier = Modifier
         .fillMaxWidth()
@@ -85,9 +85,15 @@ internal fun DownloadProgress(state: UpdateUiState.Downloading) {
         LinearProgressIndicator(
             progress = { percent / 100f },
             modifier = progressModifier,
+            color = StrandisInk.Primary,
+            trackColor = GlassTrack,
         )
     } else {
-        LinearProgressIndicator(modifier = progressModifier)
+        LinearProgressIndicator(
+            modifier = progressModifier,
+            color = StrandisInk.Primary,
+            trackColor = GlassTrack,
+        )
     }
     if (state.totalBytes > 0L) {
         Text(
@@ -97,7 +103,7 @@ internal fun DownloadProgress(state: UpdateUiState.Downloading) {
                 formatMegabytes(state.totalBytes),
             ),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = StrandisInk.Tertiary,
         )
     }
 }

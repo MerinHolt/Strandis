@@ -5,20 +5,18 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -26,12 +24,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -96,142 +101,170 @@ fun ConnectScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.connect_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        if (vpnActive) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                ),
-            ) {
-                Text(
-                    text = stringResource(R.string.connect_vpn_warning),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+    Box(modifier = Modifier.fillMaxSize()) {
+        ConnectGlassBackdrop(modifier = Modifier.matchParentSize())
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.connect_title),
+                color = ConnectGlass.Ink1,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp,
+                modifier = Modifier
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                    .semantics { heading() },
+            )
+            if (vpnActive) {
+                ConnectGlassCard(
+                    fill = ConnectGlass.WarningFill,
+                    border = ConnectGlass.WarningBorder,
+                    contentPadding = PaddingValues(14.dp),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        ConnectGlassDot(
+                            color = ConnectGlass.Warning,
+                            modifier = Modifier.padding(top = 5.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.connect_vpn_warning),
+                            color = ConnectGlass.Ink1,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            ConnectGlassCard(contentPadding = PaddingValues(16.dp), spacing = 14.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    ConnectGlassTextField(
+                        value = hostText,
+                        onValueChange = {
+                            hostText = it
+                            invitePin = ""
+                            inviteApplied = false
+                        },
+                        label = stringResource(R.string.label_host),
+                        enabled = !busy,
+                        isError = hostText.isNotBlank() && normalizedHost == null,
+                        supportingText = if (hostText.isNotBlank() && normalizedHost == null) {
+                            stringResource(R.string.connect_invalid_host)
+                        } else null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ConnectGlassTextField(
+                        value = portText,
+                        onValueChange = {
+                            portText = it
+                            invitePin = ""
+                            inviteApplied = false
+                        },
+                        label = stringResource(R.string.label_port),
+                        enabled = !busy,
+                        isError = port == null && portText.isNotBlank(),
+                        supportingText = if (port == null && portText.isNotBlank()) {
+                            stringResource(R.string.connect_invalid_port)
+                        } else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.width(118.dp),
+                    )
+                }
+                ConnectGlassTextField(
+                    value = inviteText,
+                    onValueChange = {
+                        inviteText = it
+                        invitePin = ""
+                        inviteApplied = false
+                    },
+                    label = stringResource(R.string.label_invite),
+                    placeholder = stringResource(R.string.invite_hint),
+                    enabled = !busy,
+                    isError = inviteResult is InviteParseResult.Failure,
+                    singleLine = false,
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                InvitePreview(result = inviteResult, enabled = !busy) { host, parsedPort, pin ->
+                    hostText = host
+                    portText = parsedPort.toString()
+                    invitePin = pin
+                    inviteApplied = true
+                }
+            }
+            ConnectGlassPillButton(
+                text = stringResource(R.string.qr_scan_button),
+                onClick = {
+                    val granted = ContextCompat.checkSelfPermission(
+                        localContext,
+                        Manifest.permission.CAMERA,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        cameraDenied = false
+                        showScanner = true
+                    } else {
+                        cameraLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                enabled = !busy,
+                kind = ConnectGlassButtonKind.Elevated,
+                minHeight = 52.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (cameraDenied) {
+                ConnectGlassMessage(
+                    text = stringResource(R.string.qr_scan_permission_denied),
+                    tone = ConnectGlassTone.Error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-        }
-        OutlinedTextField(
-            value = hostText,
-            onValueChange = {
-                hostText = it
-                invitePin = ""
-                inviteApplied = false
-            },
-            label = { Text(stringResource(R.string.label_host)) },
-            singleLine = true,
-            enabled = !busy,
-            isError = hostText.isNotBlank() && normalizedHost == null,
-            supportingText = if (hostText.isNotBlank() && normalizedHost == null) {
-                { Text(stringResource(R.string.connect_invalid_host)) }
-            } else null,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = portText,
-            onValueChange = {
-                portText = it
-                invitePin = ""
-                inviteApplied = false
-            },
-            label = { Text(stringResource(R.string.label_port)) },
-            singleLine = true,
-            enabled = !busy,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            isError = port == null && portText.isNotBlank(),
-            supportingText = if (port == null && portText.isNotBlank()) {
-                { Text(stringResource(R.string.connect_invalid_port)) }
-            } else null,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = inviteText,
-            onValueChange = {
-                inviteText = it
-                invitePin = ""
-                inviteApplied = false
-            },
-            label = { Text(stringResource(R.string.label_invite)) },
-            placeholder = { Text(stringResource(R.string.invite_hint)) },
-            enabled = !busy,
-            minLines = 2,
-            maxLines = 4,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        InvitePreview(result = inviteResult, enabled = !busy) { host, parsedPort, pin ->
-            hostText = host
-            portText = parsedPort.toString()
-            invitePin = pin
-            inviteApplied = true
-        }
-        Button(
-            onClick = {
-                val granted = ContextCompat.checkSelfPermission(
-                    localContext,
-                    Manifest.permission.CAMERA,
-                ) == PackageManager.PERMISSION_GRANTED
-                if (granted) {
-                    cameraDenied = false
-                    showScanner = true
-                } else {
-                    cameraLauncher.launch(Manifest.permission.CAMERA)
-                }
-            },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.qr_scan_button))
-        }
-        if (cameraDenied) {
-            Text(
-                text = stringResource(R.string.qr_scan_permission_denied),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        if (inviteApplied && invitePin.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.invite_applied),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        Button(
-            onClick = {
-                val host = normalizedHost ?: return@Button
-                val targetPort = port ?: return@Button
-                controller.connect(
-                    ConnectTarget(
-                        host = host,
-                        port = targetPort,
-                        invitePin = invitePin.ifEmpty { null },
-                    ),
+            if (inviteApplied && invitePin.isNotEmpty()) {
+                ConnectGlassMessage(
+                    text = stringResource(R.string.invite_applied),
+                    tone = ConnectGlassTone.Success,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
-            },
-            enabled = canConnect,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.connect_button))
-        }
-        StatusSection(controller = controller, state = state)
-        SavedHostsCard(document = document, enabled = !busy) { host, savedPort ->
-            hostText = host
-            portText = savedPort.toString()
-            invitePin = ""
-            inviteApplied = false
-            if (!busy) {
-                controller.connect(ConnectTarget(host = host, port = savedPort, invitePin = null))
+            }
+            ConnectGlassPillButton(
+                text = stringResource(R.string.connect_button),
+                onClick = {
+                    val host = normalizedHost ?: return@ConnectGlassPillButton
+                    val targetPort = port ?: return@ConnectGlassPillButton
+                    controller.connect(
+                        ConnectTarget(
+                            host = host,
+                            port = targetPort,
+                            invitePin = invitePin.ifEmpty { null },
+                        ),
+                    )
+                },
+                enabled = canConnect,
+                kind = ConnectGlassButtonKind.Primary,
+                minHeight = 54.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            StatusSection(controller = controller, state = state)
+            SavedHostsCard(document = document, enabled = !busy) { host, savedPort ->
+                hostText = host
+                portText = savedPort.toString()
+                invitePin = ""
+                inviteApplied = false
+                if (!busy) {
+                    controller.connect(ConnectTarget(host = host, port = savedPort, invitePin = null))
+                }
             }
         }
     }
@@ -264,34 +297,46 @@ private fun InvitePreview(
     when (result) {
         null -> Unit
         is InviteParseResult.Failure -> {
-            Text(
+            ConnectGlassMessage(
                 text = stringResource(inviteErrorResource(result.reason)),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
+                tone = ConnectGlassTone.Error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
             )
         }
         is InviteParseResult.Success -> {
             val invite = result.invite
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            ConnectGlassWell(contentPadding = PaddingValues(14.dp)) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.invite_preview_title),
-                        style = MaterialTheme.typography.titleSmall,
+                        color = ConnectGlass.Ink1,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                    Text(text = stringResource(R.string.invite_preview_host, invite.host, invite.port))
+                    Text(
+                        text = stringResource(R.string.invite_preview_host, invite.host, invite.port),
+                        color = ConnectGlass.Ink2,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                    )
                     Text(
                         text = stringResource(R.string.invite_preview_code, invite.safetyCode),
+                        color = ConnectGlass.Ink1,
                         fontFamily = FontFamily.Monospace,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
                     )
-                    TextButton(
+                    ConnectGlassPillButton(
+                        text = stringResource(R.string.invite_apply),
                         onClick = { onApply(invite.host, invite.port, invite.pin) },
                         enabled = enabled,
-                    ) {
-                        Text(stringResource(R.string.invite_apply))
-                    }
+                        kind = ConnectGlassButtonKind.Secondary,
+                        minHeight = 48.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }

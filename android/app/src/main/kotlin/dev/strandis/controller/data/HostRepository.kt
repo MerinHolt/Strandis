@@ -126,6 +126,13 @@ class HostRepository(context: Context) {
         }
     }
 
+    suspend fun saveControl(control: ControlSettings) {
+        store.edit { prefs ->
+            val doc = decode(prefs[DOC_KEY])
+            prefs[DOC_KEY] = json.encodeToString(doc.withControl(control))
+        }
+    }
+
     private fun decode(raw: String?): SavedHostsDocument {
         if (raw.isNullOrEmpty()) return SavedHostsDocument()
         return try {

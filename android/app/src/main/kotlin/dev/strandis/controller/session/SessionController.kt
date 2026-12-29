@@ -1,5 +1,6 @@
 package dev.strandis.controller.session
 
+import dev.strandis.controller.data.ControlSettings
 import dev.strandis.controller.data.HostRepository
 import dev.strandis.controller.protocol.AuthOkMessage
 import dev.strandis.controller.protocol.ManualInput
@@ -7,6 +8,7 @@ import dev.strandis.controller.protocol.MouseButton
 import dev.strandis.controller.protocol.StreamRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +29,38 @@ class SessionController(
     private val _state = MutableStateFlow<SessionUiState>(SessionUiState.Disconnected)
     val state: StateFlow<SessionUiState> = _state.asStateFlow()
 
+    private val _control = MutableStateFlow(ControlSettings())
+    val control: StateFlow<ControlSettings> = _control.asStateFlow()
+    private val controlGate = ControlUpdateGate()
+    private val controlWrites = Channel<ControlUpdateGate.PendingWrite>(Channel.UNLIMITED)
+
     @Volatile private var runner: ConnectionRunner? = null
+
+    init {
+        // Single sequential writer keeps rapid preference updates persisted in order.
+        scope.launch {
+            for (write in controlWrites) {
+                try {
+                    repository.saveControl(write.settings)
+                    controlGate.onPersisted(write.version)
+                } catch (error: Exception) {
+                    // Control preferences are best-effort; the in-memory value stays active.
+                }
+            }
+        }
+        scope.launch {
+            repository.document.collect { document ->
+                // Non-null only before the first local edit; later documents are stale.
+                controlGate.onDocument(document.control)?.let { clean -> _control.value = clean }
+            }
+        }
+    }
+
+    fun updateControl(settings: ControlSettings) {
+        val write = controlGate.localUpdate(settings)
+        _control.value = write.settings
+        controlWrites.trySend(write)
+    }
 
     val inputPipeline = InputPipeline(
         scope = scope,

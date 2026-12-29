@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_host_delete_label">Удалить %1$s</string>
+</resources>

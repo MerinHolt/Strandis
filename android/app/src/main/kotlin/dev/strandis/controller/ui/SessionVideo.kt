@@ -18,65 +18,60 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import dev.strandis.controller.R
+import dev.strandis.controller.data.ControlMode
+import dev.strandis.controller.data.ControlSettings
 import dev.strandis.controller.protocol.MouseButton
-import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val WHEEL_STEP_PX = 36f
-
-private fun computeFitRect(imageWidth: Int, imageHeight: Int, canvas: IntSize): Rect? {
-    if (imageWidth <= 0 || imageHeight <= 0 || canvas.width <= 0 || canvas.height <= 0) return null
-    val scale = min(canvas.width.toFloat() / imageWidth, canvas.height.toFloat() / imageHeight)
-    val width = imageWidth * scale
-    val height = imageHeight * scale
-    val left = (canvas.width - width) / 2f
-    val top = (canvas.height - height) / 2f
-    return Rect(left, top, left + width, top + height)
-}
-
-private fun normalizePoint(rect: Rect, position: Offset): Pair<Int, Int> {
-    val nx = ((position.x - rect.left) / rect.width * 65535f).roundToInt().coerceIn(0, 65535)
-    val ny = ((position.y - rect.top) / rect.height * 65535f).roundToInt().coerceIn(0, 65535)
-    return nx to ny
-}
-
 @Composable
 fun SessionVideo(
     frame: Bitmap?,
     control: Boolean,
+    settings: ControlSettings,
+    sessionKey: String,
+    viewport: ViewportState,
+    onViewportChange: (ViewportState) -> Unit,
     onMove: (Int, Int) -> Unit,
     onButton: (Int, Int, MouseButton, Boolean) -> Unit,
     onWheel: (Int, Int, Int, Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val fitRect = remember(frame?.width, frame?.height, canvasSize) {
-        if (frame == null) null else computeFitRect(frame.width, frame.height, canvasSize)
+        if (frame == null) {
+            null
+        } else {
+            SessionViewport.fitRect(frame.width, frame.height, canvasSize.width.toFloat(), canvasSize.height.toFloat())
+        }
     }
     val image = remember(frame) { frame?.asImageBitmap() }
-    val rectState = rememberUpdatedState(fitRect)
+    val cursorHolder = remember(sessionKey) { mutableStateOf(CursorAccumulator()) }
+    val fitState = rememberUpdatedState(fitRect)
+    val canvasState = rememberUpdatedState(canvasSize)
+    val viewportState = rememberUpdatedState(viewport)
+    val setViewport = rememberUpdatedState(onViewportChange)
     val controlState = rememberUpdatedState(control)
+    val settingsState = rememberUpdatedState(settings)
     val moveState = rememberUpdatedState(onMove)
     val buttonState = rememberUpdatedState(onButton)
     val wheelState = rememberUpdatedState(onWheel)
-    val density = LocalDensity.current
-    val slop = with(density) { 18f }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         if (frame == null) {
             Text(
                 text = stringResource(R.string.session_waiting_video),
@@ -89,110 +84,255 @@ fun SessionVideo(
                 .fillMaxSize()
                 .onSizeChanged { canvasSize = it }
                 .pointerInput(Unit) {
-                    val touchSlop = slop
                     val longPressMs = viewConfiguration.longPressTimeoutMillis
                     coroutineScope {
                         val host = this
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            val rect = rectState.value
-                            if (rect == null || !controlState.value) return@awaitEachGesture
+                            val initialFit = fitState.value ?: return@awaitEachGesture
                             val start = down.position
-                            moveState.value.let { move ->
-                                val p = normalizePoint(rect, start)
-                                move(p.first, p.second)
-                            }
+                            val startSettings = settingsState.value
+                            val startCanvas = canvasState.value
+                            val slop = viewConfiguration.touchSlop
+                            var fit = initialFit
+                            var viewWidth = startCanvas.width.toFloat()
+                            var viewHeight = startCanvas.height.toFloat()
+                            var workingViewport = viewportState.value
                             var moved = false
+                            var twoFinger = false
+                            var multi: TwoFingerGesture? = null
+                            val pointerTracker = TwoFingerPointerTracker()
                             var longPressFired = false
-                            var wheelMode = false
-                            var previousCentroid: Offset? = null
-                            var accumulatorX = 0f
-                            var accumulatorY = 0f
-                            var longPressJob: Job? = host.launch {
-                                delay(longPressMs)
-                                if (!moved && !wheelMode && !longPressFired) {
-                                    longPressFired = true
-                                    val p = normalizePoint(rect, start)
-                                    buttonState.value(p.first, p.second, MouseButton.RIGHT, true)
-                                    buttonState.value(p.first, p.second, MouseButton.RIGHT, false)
+
+                            fun clickPoint(position: Offset): NormalizedPoint {
+                                return if (settingsState.value.mode == ControlMode.TOUCHPAD) {
+                                    SessionCursorMath.toPoint(cursorHolder.value)
+                                } else {
+                                    SessionCursorMath.absolutePoint(
+                                        fit,
+                                        viewWidth,
+                                        viewHeight,
+                                        workingViewport,
+                                        position.x,
+                                        position.y,
+                                    )
                                 }
+                            }
+
+                            fun syncAbsoluteCursor(point: NormalizedPoint) {
+                                if (settingsState.value.mode == ControlMode.ABSOLUTE) {
+                                    cursorHolder.value = SessionCursorMath.fromPoint(point)
+                                }
+                            }
+
+                            fun emitClick(position: Offset) {
+                                if (!controlState.value) return
+                                val point = clickPoint(position)
+                                syncAbsoluteCursor(point)
+                                buttonState.value(point.x, point.y, MouseButton.LEFT, true)
+                                buttonState.value(point.x, point.y, MouseButton.LEFT, false)
+                            }
+
+                            fun emitRightClick(position: Offset) {
+                                if (!controlState.value) return
+                                val point = clickPoint(position)
+                                syncAbsoluteCursor(point)
+                                buttonState.value(point.x, point.y, MouseButton.RIGHT, true)
+                                buttonState.value(point.x, point.y, MouseButton.RIGHT, false)
+                            }
+
+                            if (controlState.value && startSettings.mode == ControlMode.ABSOLUTE) {
+                                val point = SessionCursorMath.absolutePoint(
+                                    fit,
+                                    viewWidth,
+                                    viewHeight,
+                                    workingViewport,
+                                    start.x,
+                                    start.y,
+                                )
+                                cursorHolder.value = SessionCursorMath.fromPoint(point)
+                                moveState.value(point.x, point.y)
+                            }
+
+                            val longPressJob: Job? = if (controlState.value) {
+                                host.launch {
+                                    delay(longPressMs)
+                                    if (!moved && !twoFinger && !longPressFired) {
+                                        longPressFired = true
+                                        emitRightClick(start)
+                                    }
+                                }
+                            } else {
+                                null
                             }
                             try {
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val pressed = event.changes.filter { it.pressed }
                                     if (pressed.isEmpty()) break
+                                    val latestFit = fitState.value ?: break
+                                    val latestCanvas = canvasState.value
+                                    if (latestCanvas != startCanvas) {
+                                        moved = true
+                                        break
+                                    }
+                                    fit = latestFit
+                                    viewWidth = latestCanvas.width.toFloat()
+                                    viewHeight = latestCanvas.height.toFloat()
                                     if (pressed.size >= 2) {
-                                        if (!wheelMode) {
-                                            wheelMode = true
-                                            longPressJob?.cancel()
-                                            previousCentroid = centroidOf(pressed)
-                                            accumulatorX = 0f
-                                            accumulatorY = 0f
+                                        twoFinger = true
+                                        moved = true
+                                        longPressJob?.cancel()
+                                        val selection = pointerTracker.select(
+                                            pressed.map { it.id.value },
+                                        )
+                                        val firstChange = selection?.let { sel ->
+                                            pressed.firstOrNull { it.id.value == sel.firstId }
                                         }
-                                        val current = centroidOf(pressed)
-                                        val prev = previousCentroid ?: current
-                                        previousCentroid = current
-                                        accumulatorX += current.x - prev.x
-                                        accumulatorY -= current.y - prev.y
-                                        val stepsX = (accumulatorX / WHEEL_STEP_PX).toInt()
-                                        val stepsY = (accumulatorY / WHEEL_STEP_PX).toInt()
-                                        if (stepsX != 0 || stepsY != 0) {
-                                            accumulatorX -= stepsX * WHEEL_STEP_PX
-                                            accumulatorY -= stepsY * WHEEL_STEP_PX
-                                            val deltaX = (stepsX * 120).coerceIn(-1200, 1200)
-                                            val deltaY = (stepsY * 120).coerceIn(-1200, 1200)
-                                            if (deltaX != 0 || deltaY != 0) {
-                                                val center = centroidOf(pressed)
-                                                val p = normalizePoint(rect, center)
-                                                wheelState.value(p.first, p.second, deltaX, deltaY)
+                                        val secondChange = selection?.let { sel ->
+                                            pressed.firstOrNull { it.id.value == sel.secondId }
+                                        }
+                                        if (selection != null && firstChange != null && secondChange != null) {
+                                            val tracked = multi
+                                            val gesture = if (selection.fresh || tracked == null) {
+                                                TwoFingerGesture().also { multi = it }
+                                            } else {
+                                                tracked
+                                            }
+                                            val centroid = centroidOf(firstChange, secondChange)
+                                            val span = spanOf(firstChange, secondChange)
+                                            val frame = gesture.onFrame(
+                                                cx = centroid.x,
+                                                cy = centroid.y,
+                                                rawSpan = span,
+                                                currentScale = workingViewport.scale,
+                                                canControl = controlState.value,
+                                            )
+                                            val zoom = frame.targetScale
+                                            if (zoom != null) {
+                                                workingViewport = SessionViewport.zoom(
+                                                    fit,
+                                                    viewWidth,
+                                                    viewHeight,
+                                                    workingViewport,
+                                                    zoom,
+                                                    centroid.x,
+                                                    centroid.y,
+                                                )
+                                            }
+                                            if (frame.panDx != 0f || frame.panDy != 0f) {
+                                                workingViewport = SessionViewport.pan(
+                                                    fit,
+                                                    viewWidth,
+                                                    viewHeight,
+                                                    workingViewport,
+                                                    frame.panDx,
+                                                    frame.panDy,
+                                                )
+                                            }
+                                            if (zoom != null || frame.panDx != 0f || frame.panDy != 0f) {
+                                                setViewport.value(workingViewport)
+                                            }
+                                            if (controlState.value &&
+                                                (frame.wheelDeltaX != 0 || frame.wheelDeltaY != 0)
+                                            ) {
+                                                val point = SessionViewport.inverseNormalize(
+                                                    fit,
+                                                    viewWidth,
+                                                    viewHeight,
+                                                    workingViewport,
+                                                    centroid.x,
+                                                    centroid.y,
+                                                )
+                                                wheelState.value(
+                                                    point.x,
+                                                    point.y,
+                                                    frame.wheelDeltaX,
+                                                    frame.wheelDeltaY,
+                                                )
                                             }
                                         }
                                         continue
                                     }
-                                    if (wheelMode) continue
+                                    // Fewer than two pointers remain: drop tracked two-finger state so
+                                    // placing a finger again starts a fresh gesture without a jump.
+                                    pointerTracker.reset()
+                                    multi = null
+                                    if (twoFinger) continue
+                                    if (!controlState.value) continue
                                     val change = pressed.first()
                                     if (change.positionChanged()) {
                                         val distance = (change.position - start).getDistance()
-                                        if (distance > touchSlop && !moved) {
+                                        if (distance > slop && !moved) {
                                             moved = true
                                             longPressJob?.cancel()
-                                            longPressJob = null
                                         }
-                                        val p = normalizePoint(rect, change.position)
-                                        moveState.value(p.first, p.second)
+                                        if (moved) {
+                                            if (settingsState.value.mode == ControlMode.TOUCHPAD) {
+                                                val dx = change.position.x - change.previousPosition.x
+                                                val dy = change.position.y - change.previousPosition.y
+                                                val current = settingsState.value
+                                                val next = SessionCursorMath.touchpadMove(
+                                                    cursorHolder.value,
+                                                    dx,
+                                                    dy,
+                                                    viewWidth,
+                                                    viewHeight,
+                                                    current.sensitivityX,
+                                                    current.sensitivityY,
+                                                )
+                                                cursorHolder.value = next
+                                                val point = SessionCursorMath.toPoint(next)
+                                                moveState.value(point.x, point.y)
+                                            } else {
+                                                val point = SessionCursorMath.absolutePoint(
+                                                    fit,
+                                                    viewWidth,
+                                                    viewHeight,
+                                                    workingViewport,
+                                                    change.position.x,
+                                                    change.position.y,
+                                                )
+                                                cursorHolder.value = SessionCursorMath.fromPoint(point)
+                                                moveState.value(point.x, point.y)
+                                            }
+                                        }
                                     }
                                 }
                             } finally {
                                 longPressJob?.cancel()
                             }
-                            if (!wheelMode && !moved && !longPressFired) {
-                                val p = normalizePoint(rect, start)
-                                buttonState.value(p.first, p.second, MouseButton.LEFT, true)
-                                buttonState.value(p.first, p.second, MouseButton.LEFT, false)
+                            if (!twoFinger && !moved && !longPressFired) {
+                                emitClick(start)
                             }
                         }
                     }
                 },
         ) {
             val bitmap = image ?: return@Canvas
-            val rect = fitRect ?: return@Canvas
-            drawImage(
-                image = bitmap,
-                dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt()),
-                dstSize = IntSize(rect.width.roundToInt(), rect.height.roundToInt()),
-            )
+            val fit = fitRect ?: return@Canvas
+            val rect = SessionViewport.displayRect(fit, size.width, size.height, viewport)
+            val left = rect.left.roundToInt()
+            val top = rect.top.roundToInt()
+            val right = (rect.left + rect.width).roundToInt()
+            val bottom = (rect.top + rect.height).roundToInt()
+            if (right <= left || bottom <= top) return@Canvas
+            clipRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat()) {
+                drawImage(
+                    image = bitmap,
+                    dstOffset = IntOffset(left, top),
+                    dstSize = IntSize(right - left, bottom - top),
+                )
+            }
         }
     }
 }
 
-private fun centroidOf(changes: List<androidx.compose.ui.input.pointer.PointerInputChange>): Offset {
-    var x = 0f
-    var y = 0f
-    for (change in changes) {
-        x += change.position.x
-        y += change.position.y
-    }
-    val count = changes.size.coerceAtLeast(1)
-    return Offset(x / count, y / count)
-}
+private fun centroidOf(first: PointerInputChange, second: PointerInputChange): Offset =
+    Offset(
+        (first.position.x + second.position.x) / 2f,
+        (first.position.y + second.position.y) / 2f,
+    )
+
+private fun spanOf(first: PointerInputChange, second: PointerInputChange): Float =
+    (first.position - second.position).getDistance()
