@@ -52,8 +52,17 @@ async function runHost(task: () => Promise<HostStatus>): Promise<Result<HostStat
   }
 }
 
+let startHostInFlight: Promise<Result<HostStatus>> | null = null;
+
 export function startHost(): Promise<Result<HostStatus>> {
-  return runHost(() => api.hostStart());
+  // Share one in-flight request so auto-start and a manual button press never
+  // race; the core start is idempotent as well.
+  if (startHostInFlight === null) {
+    startHostInFlight = runHost(() => api.hostStart()).finally(() => {
+      startHostInFlight = null;
+    });
+  }
+  return startHostInFlight;
 }
 
 export function stopHost(): Promise<Result<HostStatus>> {

@@ -62,7 +62,7 @@ class UpdateDownloader(private val updatesDir: File) {
                     }
                 }
                 onProgress(downloaded, totalBytes)
-                val actual = hex(digest.digest())
+                val actual = Checksums.toHex(digest.digest())
                 if (!actual.equals(expected, ignoreCase = true)) {
                     throw UpdateException(UpdateFailureReason.ChecksumMismatch)
                 }
@@ -97,16 +97,6 @@ class UpdateDownloader(private val updatesDir: File) {
         }
     }
 
-    private fun hex(bytes: ByteArray): String {
-        val builder = StringBuilder(bytes.size * 2)
-        for (byte in bytes) {
-            val value = byte.toInt() and 0xFF
-            builder.append(HEX_CHARS[value ushr 4])
-            builder.append(HEX_CHARS[value and 0x0F])
-        }
-        return builder.toString()
-    }
-
     private fun mapDownloadIo(error: IOException): UpdateException = when (error) {
         is SocketTimeoutException -> UpdateException(UpdateFailureReason.Timeout)
         else -> UpdateException(UpdateFailureReason.DownloadFailed)
@@ -121,7 +111,6 @@ class UpdateDownloader(private val updatesDir: File) {
         private const val MAX_BYTES = 200L * 1024L * 1024L
         private const val BUFFER_SIZE = 64 * 1024
         private const val PROGRESS_STEP = 128L * 1024L
-        private const val HEX_CHARS = "0123456789abcdef"
 
         fun updatesDirectory(cacheDir: File): File = File(cacheDir, UPDATES_DIR_NAME)
     }

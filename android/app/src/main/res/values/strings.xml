@@ -7,6 +7,7 @@
     <string name="tab_settings">Настройки</string>
 
     <string name="connect_title">Новое подключение</string>
+    <string name="connect_vpn_warning">VPN активен. Он может блокировать подключение к локальной сети — исключите Strandis в настройках VPN или выключите VPN.</string>
     <string name="label_host">Адрес хоста</string>
     <string name="label_port">Порт</string>
     <string name="label_invite">Ссылка-приглашение</string>

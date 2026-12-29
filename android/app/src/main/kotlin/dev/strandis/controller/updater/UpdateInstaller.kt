@@ -15,15 +15,17 @@ import java.io.IOException
 enum class InstallOutcome {
     Launched,
     InvalidApk,
+    InvalidChecksum,
     LaunchFailed,
 }
 
 /**
  * Hands a checksum-verified APK to the system installer through a FileProvider URI.
- * Before launching, the archive itself must declare this app's package name
- * and the expected release version code. The app does not verify the APK
- * signature itself: the system installer enforces signature continuity and
- * always shows its own confirmation dialog; the app never installs silently.
+ * Before launching, the file's SHA-256 is recomputed and the archive itself must
+ * declare this app's package name and the expected release version code. The
+ * app does not verify the APK signature itself: the system installer enforces
+ * signature continuity and always shows its own confirmation dialog; the app
+ * never installs silently.
  */
 class UpdateInstaller {
     fun canRequestPackageInstalls(context: Context): Boolean {
@@ -48,7 +50,12 @@ class UpdateInstaller {
         }
     }
 
-    fun install(context: Context, apkFile: File, expectedVersionCode: Int): InstallOutcome {
+    fun install(
+        context: Context,
+        apkFile: File,
+        expectedVersionCode: Int,
+        expectedSha256: String,
+    ): InstallOutcome {
         val updatesDir = UpdateDownloader.updatesDirectory(context.cacheDir).canonicalFile
         val canonical = try {
             apkFile.canonicalFile
@@ -60,6 +67,9 @@ class UpdateInstaller {
         if (canonical.parentFile != updatesDir) return InstallOutcome.InvalidApk
         if (!archiveMatches(context, canonical, expectedVersionCode)) {
             return InstallOutcome.InvalidApk
+        }
+        if (!checksumMatches(canonical, expectedSha256)) {
+            return InstallOutcome.InvalidChecksum
         }
         return try {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", canonical)
@@ -76,6 +86,17 @@ class UpdateInstaller {
         } catch (error: SecurityException) {
             InstallOutcome.LaunchFailed
         }
+    }
+
+    /** Re-hashes the file immediately before handoff; any error fails closed. */
+    private fun checksumMatches(apkFile: File, expectedSha256: String): Boolean {
+        val expected = Checksums.normalizeSha256Hex(expectedSha256) ?: return false
+        val actual = try {
+            Checksums.sha256HexFile(apkFile)
+        } catch (error: IOException) {
+            return false
+        }
+        return actual == expected
     }
 
     private fun archiveMatches(context: Context, apkFile: File, expectedVersionCode: Int): Boolean {

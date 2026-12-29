@@ -1,6 +1,9 @@
 package dev.strandis.controller.updater
 
+import java.io.File
+import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -130,6 +133,23 @@ class ChecksumsTest {
         val oversized = "$hash  $apkName" + " ".repeat(5000)
         assertFailure(UpdateFailureReason.ChecksumFormat) {
             Checksums.parseSidecar(oversized, apkName)
+        }
+    }
+
+    @Test
+    fun hashesFileSha256AndDetectsMismatch() {
+        val file = File.createTempFile("strandis-sha256", ".bin")
+        try {
+            FileOutputStream(file).use { output -> output.write("abc".toByteArray()) }
+            val actual = Checksums.sha256HexFile(file)
+            assertEquals(
+                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                actual,
+            )
+            assertNotEquals(actual, "b".repeat(64))
+            assertNull(Checksums.normalizeSha256Hex("not-a-hash"))
+        } finally {
+            file.delete()
         }
     }
 

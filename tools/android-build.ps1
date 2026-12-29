@@ -180,6 +180,7 @@ if ($badging -match 'application-debuggable') { Fail 'Release APK is marked debu
 # ContextCompat.registerReceiver. It is not a system/dangerous permission.
 $allowedPermissions = @(
     'android.permission.INTERNET',
+    'android.permission.ACCESS_NETWORK_STATE',
     'android.permission.REQUEST_INSTALL_PACKAGES',
     'dev.strandis.controller.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 )

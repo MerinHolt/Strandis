@@ -1,5 +1,7 @@
 package dev.strandis.controller.updater
 
+import java.io.File
+import java.security.MessageDigest
 import java.util.Locale
 
 /** Pure helpers for SHA-256 digest strings and release checksum sidecars. */
@@ -7,6 +9,8 @@ object Checksums {
     private val HEX64 = Regex("^[0-9a-fA-F]{64}$")
     private val SIDECAR_LINE = Regex("^([0-9a-fA-F]{64})[ \\t]+\\*?(.*)$")
     private const val MAX_SIDECAR_CHARS = 4096
+    private const val FILE_BUFFER_BYTES = 64 * 1024
+    private const val HEX_CHARS = "0123456789abcdef"
 
     fun normalizeSha256Hex(raw: String): String? {
         val trimmed = raw.trim()
@@ -50,6 +54,30 @@ object Checksums {
             throw UpdateException(UpdateFailureReason.ChecksumFormat)
         }
         return digest
+    }
+
+    /** Streams a file through SHA-256 and returns lowercase hex; blocking disk I/O. */
+    fun sha256HexFile(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(FILE_BUFFER_BYTES)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (read > 0) digest.update(buffer, 0, read)
+            }
+        }
+        return toHex(digest.digest())
+    }
+
+    fun toHex(bytes: ByteArray): String {
+        val builder = StringBuilder(bytes.size * 2)
+        for (byte in bytes) {
+            val value = byte.toInt() and 0xFF
+            builder.append(HEX_CHARS[value ushr 4])
+            builder.append(HEX_CHARS[value and 0x0F])
+        }
+        return builder.toString()
     }
 
     private fun stripSingleTrailingNewline(text: String): String = when {

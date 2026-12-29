@@ -17,6 +17,7 @@ import {
   stopEventBridge,
 } from './store';
 import { startUpdateAutoCheck, stopUpdateAutoCheck } from './updateActions';
+import { autoStartHostOnce } from './autoStart';
 
 const retrying = ref(false);
 let disposed = false;
@@ -30,6 +31,7 @@ async function runBootstrap(): Promise<void> {
   await startEventBridge();
   await bootstrap();
   flushPendingEvents();
+  await autoStartHostOnce();
 }
 
 async function retryCore(): Promise<void> {

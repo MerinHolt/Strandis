@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * State machine for GitHub Releases self-update. Lives in the application
@@ -37,6 +38,7 @@ class UpdateController(
     private val lock = Any()
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
+    private var installJob: Job? = null
 
     fun check(silent: Boolean = false) {
         synchronized(lock) {
@@ -106,24 +108,44 @@ class UpdateController(
     }
 
     /**
-     * Opens the system installer for a downloaded APK. Returns false when the
-     * install permission is missing (settings screen is opened instead), the
-     * downloaded archive does not match this app or the expected version, or
-     * the system installer cannot be launched.
+     * Opens the system installer for a downloaded APK. When the install
+     * permission is missing the settings screen is opened instead. File access,
+     * SHA-256 re-verification and APK archive parsing run on Dispatchers.IO;
+     * state updates are applied on the main dispatcher.
      */
-    fun install(context: Context): Boolean {
-        val ready = _state.value as? UpdateUiState.ReadyToInstall ?: return false
+    fun install(context: Context) {
+        val ready = _state.value as? UpdateUiState.ReadyToInstall ?: return
         if (!installer.canRequestPackageInstalls(context)) {
             installer.openInstallPermissionSettings(context)
-            return false
+            return
         }
-        val outcome = installer.install(context, File(ready.apkPath), ready.info.versionCode)
-        return when (outcome) {
+        val appContext = context.applicationContext
+        synchronized(lock) {
+            if (installJob?.isActive == true) return
+            installJob = scope.launch {
+                val outcome = withContext(Dispatchers.IO) {
+                    installer.install(
+                        appContext,
+                        File(ready.apkPath),
+                        ready.info.versionCode,
+                        ready.info.sha256,
+                    )
+                }
+                withContext(Dispatchers.Main) {
+                    applyInstallOutcome(ready, outcome)
+                }
+            }
+        }
+    }
+
+    private fun applyInstallOutcome(ready: UpdateUiState.ReadyToInstall, outcome: InstallOutcome) {
+        val current = _state.value
+        if (current !is UpdateUiState.ReadyToInstall || current.apkPath != ready.apkPath) return
+        when (outcome) {
             InstallOutcome.Launched -> {
                 if (ready.installError != null) {
                     _state.value = UpdateUiState.ReadyToInstall(ready.info, ready.apkPath)
                 }
-                true
             }
             InstallOutcome.InvalidApk -> {
                 _state.value = UpdateUiState.ReadyToInstall(
@@ -131,7 +153,13 @@ class UpdateController(
                     ready.apkPath,
                     appContext.getString(R.string.update_install_invalid_apk),
                 )
-                false
+            }
+            InstallOutcome.InvalidChecksum -> {
+                val message = appContext.getString(
+                    R.string.update_install_error,
+                    appContext.getString(R.string.update_error_checksum_mismatch),
+                )
+                _state.value = UpdateUiState.ReadyToInstall(ready.info, ready.apkPath, message)
             }
             InstallOutcome.LaunchFailed -> {
                 val message = describeError(
@@ -143,7 +171,6 @@ class UpdateController(
                     ready.apkPath,
                     message,
                 )
-                false
             }
         }
     }
