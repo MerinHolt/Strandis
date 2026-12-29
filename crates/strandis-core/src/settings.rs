@@ -11,13 +11,24 @@ use std::path::Path;
 const SETTINGS_FILE: &str = "settings.json";
 const DEFAULT_HOST_NAME: &str = "Strandis Host";
 const DEFAULT_PORT: u16 = 7443;
+const DEFAULT_PASSWORD_MODE: PasswordMode = PasswordMode::Approval;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 struct StoredSettings {
     host_name: String,
     port: u16,
     password_mode: PasswordMode,
+}
+
+impl Default for StoredSettings {
+    fn default() -> Self {
+        Self {
+            host_name: DEFAULT_HOST_NAME.to_string(),
+            port: DEFAULT_PORT,
+            password_mode: DEFAULT_PASSWORD_MODE,
+        }
+    }
 }
 
 /// Default host display name.
@@ -34,14 +45,16 @@ fn defaults() -> Settings {
     Settings {
         host_name: DEFAULT_HOST_NAME.to_string(),
         port: DEFAULT_PORT,
-        password_mode: PasswordMode::Session,
+        password_mode: DEFAULT_PASSWORD_MODE,
         permanent_password_configured: false,
     }
 }
 
 /// Loads settings from disk, recovering from missing or corrupt files.
-/// A permanent mode without a configured credential falls back to session
-/// mode so the host never starts in an unusable state.
+/// Missing fields deserialize with the defaults, so legacy files that store
+/// an explicit `"session"` mode keep it. A permanent mode without a configured
+/// credential falls back to approval mode so the host never starts in an
+/// unusable state.
 pub fn load_settings(data_dir: &Path) -> Settings {
     let path = data_dir.join(SETTINGS_FILE);
     let mut settings = match storage::read_json_file::<StoredSettings>(&path) {
@@ -60,7 +73,7 @@ pub fn load_settings(data_dir: &Path) -> Settings {
     if settings.password_mode == PasswordMode::Permanent
         && !credentials::has_permanent_password(data_dir)
     {
-        settings.password_mode = PasswordMode::Session;
+        settings.password_mode = DEFAULT_PASSWORD_MODE;
     }
     settings.permanent_password_configured = credentials::has_permanent_password(data_dir);
     settings
@@ -95,4 +108,78 @@ pub fn save_settings(data_dir: &Path, settings: &Settings) -> Result<Settings, S
         password_mode: settings.password_mode,
         permanent_password_configured: configured,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::PathBuf;
+
+    struct TempData {
+        path: PathBuf,
+    }
+
+    impl TempData {
+        fn new(tag: &str) -> Self {
+            let path = std::env::temp_dir()
+                .join(format!("strandis-settings-{tag}-{}", uuid::Uuid::new_v4()));
+            fs::create_dir_all(&path).expect("create temp data dir");
+            Self { path }
+        }
+    }
+
+    impl Drop for TempData {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+
+    #[test]
+    fn fresh_install_defaults_to_approval_mode() {
+        let temp = TempData::new("fresh");
+        let settings = load_settings(&temp.path);
+        assert_eq!(settings.host_name, DEFAULT_HOST_NAME);
+        assert_eq!(settings.port, DEFAULT_PORT);
+        assert_eq!(settings.password_mode, PasswordMode::Approval);
+        assert!(!settings.permanent_password_configured);
+    }
+
+    #[test]
+    fn legacy_explicit_session_mode_is_preserved() {
+        let temp = TempData::new("legacy-session");
+        fs::write(
+            temp.path.join(SETTINGS_FILE),
+            br#"{"hostName":"Desk","port":8123,"passwordMode":"session"}"#,
+        )
+        .unwrap();
+        let settings = load_settings(&temp.path);
+        assert_eq!(settings.host_name, "Desk");
+        assert_eq!(settings.port, 8123);
+        assert_eq!(settings.password_mode, PasswordMode::Session);
+    }
+
+    #[test]
+    fn missing_fields_deserialize_with_defaults() {
+        let temp = TempData::new("missing-fields");
+        fs::write(temp.path.join(SETTINGS_FILE), br#"{"hostName":"Desk"}"#).unwrap();
+        let settings = load_settings(&temp.path);
+        assert_eq!(settings.host_name, "Desk");
+        assert_eq!(settings.port, DEFAULT_PORT);
+        assert_eq!(settings.password_mode, PasswordMode::Approval);
+        assert!(temp.path.join(SETTINGS_FILE).exists());
+    }
+
+    #[test]
+    fn unconfigured_permanent_mode_falls_back_to_approval() {
+        let temp = TempData::new("permanent-fallback");
+        fs::write(
+            temp.path.join(SETTINGS_FILE),
+            br#"{"hostName":"Desk","port":8123,"passwordMode":"permanent"}"#,
+        )
+        .unwrap();
+        let settings = load_settings(&temp.path);
+        assert_eq!(settings.password_mode, PasswordMode::Approval);
+        assert!(!settings.permanent_password_configured);
+    }
 }

@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import Icon from './Icon.vue';
 import CopyField from './CopyField.vue';
 import HostAuthBlock from './HostAuthBlock.vue';
+import InviteQr from './InviteQr.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
 import { startHost, stopHost } from '@/actions';
 import { copyToClipboard } from '@/clipboard';
@@ -190,7 +191,10 @@ onBeforeUnmount(() => {
 
     <div v-if="running" class="host__block">
       <h3 class="host__block-title">Приглашение</h3>
-      <CopyField v-if="invite" :value="invite" copy-label="Копировать приглашение" />
+      <div v-if="invite" class="host__invite">
+        <CopyField class="host__invite-main" :value="invite" copy-label="Копировать приглашение" />
+        <InviteQr :value="invite" />
+      </div>
       <div v-else class="note note--warn" role="status">
         <Icon class="note__icon" name="alert" :size="16" />
         <span>Приглашение недоступно: {{ noInviteHint }}</span>
@@ -318,6 +322,18 @@ onBeforeUnmount(() => {
   color: var(--text);
 }
 
+.host__invite {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+}
+
+.host__invite-main {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
 .addresses {
   display: flex;
   flex-direction: column;
@@ -353,6 +369,14 @@ onBeforeUnmount(() => {
 @media (max-width: 720px) {
   .host__toggle {
     width: 100%;
+  }
+
+  .host__invite {
+    justify-content: center;
+  }
+
+  .host__invite-main {
+    flex-basis: 100%;
   }
 }
 </style>

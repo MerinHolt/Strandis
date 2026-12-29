@@ -37,6 +37,13 @@
     <string name="saved_hosts_title">Сохранённые хосты</string>
     <string name="saved_hosts_empty">Нет сохранённых хостов.</string>
     <string name="saved_host_code">Код: %1$s</string>
+    <string name="qr_scan_button">Сканировать QR с ПК</string>
+    <string name="qr_scan_title">Сканирование QR-кода</string>
+    <string name="qr_scan_cancel">Отмена</string>
+    <string name="qr_scan_hint">Наведите камеру на QR-код приглашения на экране ПК.</string>
+    <string name="qr_scan_invalid">Это не приглашение Strandis. Нужен QR-код из приложения Strandis на ПК.</string>
+    <string name="qr_scan_permission_denied">Нет доступа к камере. Разрешите камеру в настройках Android или введите адрес вручную.</string>
+    <string name="qr_scan_camera_error">Не удалось открыть камеру. Введите адрес вручную.</string>
 
     <string name="status_connecting">Подключение к %1$s:%2$d…</string>
     <string name="status_closing">Завершение соединения…</string>

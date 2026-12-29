@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import Icon from './Icon.vue';
-import { rotateHostPassword } from '@/actions';
+import { rotateHostPassword, saveSettings } from '@/actions';
 import { copyToClipboard } from '@/clipboard';
 import { pushToast, state } from '@/store';
 import type { PasswordMode } from '@/api';
@@ -10,6 +10,7 @@ const host = computed(() => state.host);
 const settings = computed(() => state.settings);
 const running = computed(() => state.host?.running === true);
 const rotateBusy = ref(false);
+const switchBusy = ref(false);
 const copied = ref(false);
 const copyAnnouncement = ref('');
 let copyTimer: number | null = null;
@@ -31,6 +32,33 @@ async function rotate(): Promise<void> {
     pushToast('success', 'Сессионный пароль обновлён. Старый пароль больше не действует.');
   } else {
     pushToast('error', `Не удалось обновить пароль: ${result.error.message}`);
+  }
+}
+
+async function enableApproval(): Promise<void> {
+  if (switchBusy.value) return;
+  const current = settings.value;
+  if (!current) {
+    pushToast('error', 'Настройки недоступны: нет связи с локальным ядром.');
+    return;
+  }
+  switchBusy.value = true;
+  const result = await saveSettings({
+    hostName: current.hostName,
+    port: current.port,
+    passwordMode: 'approval',
+    permanentPasswordConfigured: current.permanentPasswordConfigured,
+  });
+  switchBusy.value = false;
+  if (result.ok) {
+    pushToast(
+      'success',
+      running.value
+        ? 'Подключение без пароля включено. Перезапустите хост, чтобы применить режим.'
+        : 'Подключение без пароля включено.',
+    );
+  } else {
+    pushToast('error', `Не удалось изменить способ входа: ${result.error.message}`);
   }
 }
 
@@ -132,6 +160,23 @@ onBeforeUnmount(() => {
         «Сессия» и в карточке активного сеанса.
       </p>
     </template>
+
+    <div v-if="passwordMode !== 'approval'" class="auth-block__switch">
+      <button
+        type="button"
+        class="btn btn--sm auth-block__switch-btn"
+        :disabled="switchBusy || !settings"
+        @click="enableApproval"
+      >
+        <span v-if="switchBusy" class="spin" aria-hidden="true"></span>
+        <Icon v-else name="shield" :size="14" />
+        Включить подключение без пароля (подтверждение на ПК)
+      </button>
+      <span class="field__hint">
+        Каждое подключение подтверждается кнопкой «Разрешить» на этом компьютере. Режим применится при следующем
+        запуске хоста.
+      </span>
+    </div>
   </div>
 </template>
 
@@ -167,6 +212,26 @@ onBeforeUnmount(() => {
 
 .auth-block__actions .field__hint {
   flex: 1 1 240px;
+  max-width: 60ch;
+}
+
+.auth-block__switch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.auth-block__switch-btn {
+  white-space: normal;
+  text-align: left;
+}
+
+.auth-block__switch .field__hint {
+  flex: 1 1 220px;
   max-width: 60ch;
 }
 

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import Sidebar from './components/Sidebar.vue';
 import CoreBanner from './components/CoreBanner.vue';
 import UpdateBanner from './components/UpdateBanner.vue';
+import ApprovalBanner from './components/ApprovalBanner.vue';
 import ToastStack from './components/ToastStack.vue';
 import ConnectScreen from './components/ConnectScreen.vue';
 import ThisPcScreen from './components/ThisPcScreen.vue';
@@ -75,6 +76,7 @@ onBeforeUnmount(() => {
         @retry="retryCore"
       />
       <UpdateBanner v-if="state.activeTab !== 'settings'" />
+      <ApprovalBanner />
       <main class="app-main" :class="{ 'app-main--flush': liveSession }">
         <div v-if="bootLoading" class="boot" role="status" aria-live="polite">
           <span class="boot__spinner" aria-hidden="true"></span>

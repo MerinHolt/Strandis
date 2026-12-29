@@ -11,7 +11,7 @@ const PASSWORD_MODES: readonly PasswordMode[] = ['session', 'permanent', 'approv
 
 const hostName = ref('');
 const portText = ref('7443');
-const passwordMode = ref<PasswordMode>('session');
+const passwordMode = ref<PasswordMode>('approval');
 const saving = ref(false);
 const hostError = ref('');
 const portError = ref('');

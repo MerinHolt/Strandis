@@ -1,5 +1,9 @@
 package dev.strandis.controller.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -65,7 +70,20 @@ fun ConnectScreen(
         state is SessionUiState.AwaitingTrust ||
         state is SessionUiState.Closing
     val canConnect = normalizedHost != null && port != null && !busy
-    val context = LocalContext.current.applicationContext
+    var showScanner by rememberSaveable { mutableStateOf(false) }
+    var cameraDenied by rememberSaveable { mutableStateOf(false) }
+    val localContext = LocalContext.current
+    val context = localContext.applicationContext
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            cameraDenied = false
+            showScanner = true
+        } else {
+            cameraDenied = true
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     var vpnActive by remember { mutableStateOf(VpnStatus.isVpnActive(context)) }
     DisposableEffect(lifecycleOwner) {
@@ -157,6 +175,31 @@ fun ConnectScreen(
             invitePin = pin
             inviteApplied = true
         }
+        Button(
+            onClick = {
+                val granted = ContextCompat.checkSelfPermission(
+                    localContext,
+                    Manifest.permission.CAMERA,
+                ) == PackageManager.PERMISSION_GRANTED
+                if (granted) {
+                    cameraDenied = false
+                    showScanner = true
+                } else {
+                    cameraLauncher.launch(Manifest.permission.CAMERA)
+                }
+            },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.qr_scan_button))
+        }
+        if (cameraDenied) {
+            Text(
+                text = stringResource(R.string.qr_scan_permission_denied),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         if (inviteApplied && invitePin.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.invite_applied),
@@ -187,7 +230,23 @@ fun ConnectScreen(
             portText = savedPort.toString()
             invitePin = ""
             inviteApplied = false
+            if (!busy) {
+                controller.connect(ConnectTarget(host = host, port = savedPort, invitePin = null))
+            }
         }
+    }
+
+    if (showScanner) {
+        QrScannerScreen(
+            onScanned = { invite ->
+                showScanner = false
+                hostText = invite.host
+                portText = invite.port.toString()
+                invitePin = invite.pin
+                inviteApplied = true
+            },
+            onCancel = { showScanner = false },
+        )
     }
 
     val trust = state as? SessionUiState.AwaitingTrust

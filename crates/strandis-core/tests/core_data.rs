@@ -25,7 +25,7 @@ async fn settings_defaults_and_validation() {
     let initial = core.settings_get().await.unwrap();
     assert_eq!(initial.host_name, "Strandis Host");
     assert_eq!(initial.port, 7443);
-    assert_eq!(initial.password_mode, PasswordMode::Session);
+    assert_eq!(initial.password_mode, PasswordMode::Approval);
     assert!(!initial.permanent_password_configured);
 
     let bad_port = expect_error(
@@ -113,7 +113,7 @@ async fn permanent_password_lifecycle() {
     assert!(reloaded.permanent_password_configured);
 
     let cleared = core.settings_clear_permanent_password().await.unwrap();
-    assert_eq!(cleared.password_mode, PasswordMode::Session);
+    assert_eq!(cleared.password_mode, PasswordMode::Approval);
     assert!(!cleared.permanent_password_configured);
     assert!(!node.dir.data_dir().join("permanent-password.json").exists());
 }

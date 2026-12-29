@@ -34,7 +34,7 @@ impl Core {
         Ok(settings::load_settings(&self.inner.paths.data_dir))
     }
 
-    /// Clears the permanent password and persists session-mode fallback.
+    /// Clears the permanent password and persists approval-mode fallback.
     pub async fn settings_clear_permanent_password(&self) -> Result<Settings, StrandisError> {
         credentials::clear_permanent_phc(&self.inner.paths.data_dir)?;
         let settings = settings::load_settings(&self.inner.paths.data_dir);

@@ -2,17 +2,17 @@
 import { computed, ref } from 'vue';
 import Icon from './Icon.vue';
 import ToggleSwitch from './ToggleSwitch.vue';
-import { approveHostRequest, setHostControl } from '@/actions';
+import { setHostControl } from '@/actions';
 import { pushToast, state } from '@/store';
+import { useHostApproval } from '@/useHostApproval';
 
 const host = computed(() => state.host);
 const running = computed(() => state.host?.running === true);
 const controllerActive = computed(() => state.host?.controllerName != null);
-const pending = computed(() => state.host?.pendingApproval ?? null);
+const { pending, approveBusy, decide } = useHostApproval();
 const paused = computed(() => state.host?.paused === true);
 
 const controlBusy = ref(false);
-const approveBusy = ref(false);
 
 async function setControl(control: boolean): Promise<void> {
   if (controlBusy.value) return;
@@ -28,18 +28,6 @@ async function setControl(control: boolean): Promise<void> {
     );
   } else {
     pushToast('error', `Не удалось изменить разрешение: ${result.error.message}`);
-  }
-}
-
-async function decide(requestId: string, allow: boolean): Promise<void> {
-  if (approveBusy.value) return;
-  approveBusy.value = true;
-  const result = await approveHostRequest(requestId, allow);
-  approveBusy.value = false;
-  if (result.ok) {
-    pushToast('success', allow ? 'Подключение разрешено.' : 'Подключение отклонено.');
-  } else {
-    pushToast('error', `Не удалось обработать запрос: ${result.error.message}`);
   }
 }
 </script>
