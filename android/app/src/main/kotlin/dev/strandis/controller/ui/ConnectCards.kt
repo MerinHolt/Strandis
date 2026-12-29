@@ -237,6 +237,21 @@ private fun ErrorCard(info: ErrorInfo, controller: SessionController) {
                 text = stringResource(connectionErrorResource(info.kind)),
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
+            val showConnectionHints = info.kind == ConnectionErrorKind.Timeout ||
+                info.kind == ConnectionErrorKind.Network ||
+                info.kind == ConnectionErrorKind.ConnectionClosed
+            if (showConnectionHints) {
+                Text(
+                    text = stringResource(R.string.error_destination, info.host, info.port),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Text(
+                    text = stringResource(R.string.error_hint_connection),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
             if (info.kind == ConnectionErrorKind.Locked && remainingMs > 0L) {
                 val seconds = ((remainingMs + 999L) / 1000L).toInt()
                 val formatted = String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)

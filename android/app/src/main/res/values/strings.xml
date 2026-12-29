@@ -58,7 +58,9 @@
 
     <string name="error_title">Ошибка подключения</string>
     <string name="error_network">Нет связи с хостом. Проверьте адрес, порт и сеть.</string>
-    <string name="error_timeout">Истекло время ожидания подключения.</string>
+    <string name="error_timeout">Хост не отвечает. Проверьте, что на ПК запущен хост Strandis, телефон в той же Wi-Fi/локальной сети, а VPN не блокирует локальную сеть.</string>
+    <string name="error_destination">Адрес: %1$s:%2$d</string>
+    <string name="error_hint_connection">Если не помогло: разрешите порт в брандмауэре ПК и добавьте Strandis в исключения VPN (или выключите VPN).</string>
     <string name="error_tls">Не удалось установить защищённое соединение (TLS).</string>
     <string name="error_pin">Сертификат хоста не совпадает с сохранённым пином.</string>
     <string name="error_alpn">Хост не поддержал протокол Strandis (ALPN).</string>

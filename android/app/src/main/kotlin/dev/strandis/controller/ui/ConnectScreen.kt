@@ -107,7 +107,11 @@ fun ConnectScreen(
         )
         OutlinedTextField(
             value = inviteText,
-            onValueChange = { inviteText = it },
+            onValueChange = {
+                inviteText = it
+                invitePin = ""
+                inviteApplied = false
+            },
             label = { Text(stringResource(R.string.label_invite)) },
             placeholder = { Text(stringResource(R.string.invite_hint)) },
             enabled = !busy,
