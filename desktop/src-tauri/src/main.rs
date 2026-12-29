@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! Strandis desktop shell: Tauri v2 runtime over `strandis-core`.
 //!
 //! The renderer talks to the privileged side exclusively through the async
