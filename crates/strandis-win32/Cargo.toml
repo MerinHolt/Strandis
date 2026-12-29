@@ -1,0 +1,35 @@
+[package]
+name = "strandis-win32"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.98"
+description = "Windows monitor capture and JPEG encoding primitives for Strandis."
+publish = false
+
+[dependencies]
+jpeg-encoder = "0.6"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# windows-sys 0.61 has no DXGI/D3D11 bindings, so the Desktop Duplication
+# backend uses the already-vendored `windows` crate for those COM interfaces.
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+] }

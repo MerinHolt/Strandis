@@ -1,0 +1,451 @@
+{
+  "version": 1,
+  "protocolVersion": 1,
+  "description": "W3C UI Events code -> Windows virtual-key (VK) mapping and KEYEVENTF_EXTENDEDKEY flag for Strandis protocol v1.",
+  "notes": [
+    "vk values are decimal Windows virtual-key codes.",
+    "extended=true means SendInput keyboard input must set KEYEVENTF_EXTENDEDKEY for this key.",
+    "No scan codes are part of this mapping. Hosts inject using wVk=vk with the extended flag (KEYEVENTF_KEYUP on key release).",
+    "Pause (VK 19) uses the E1 scan-code prefix, which has no SendInput flag; extended is false and hosts must inject it by VK, not by scan code.",
+    "PrintScreen (VK 44) is extended=true.",
+    "Key codes not present in this table are ignored by a v1 host (forward compatibility); keymap membership is checked by implementations, not by JSON Schema."
+  ],
+  "count": 87,
+  "keys": [
+    {
+      "code": "KeyA",
+      "vk": 65,
+      "extended": false
+    },
+    {
+      "code": "KeyB",
+      "vk": 66,
+      "extended": false
+    },
+    {
+      "code": "KeyC",
+      "vk": 67,
+      "extended": false
+    },
+    {
+      "code": "KeyD",
+      "vk": 68,
+      "extended": false
+    },
+    {
+      "code": "KeyE",
+      "vk": 69,
+      "extended": false
+    },
+    {
+      "code": "KeyF",
+      "vk": 70,
+      "extended": false
+    },
+    {
+      "code": "KeyG",
+      "vk": 71,
+      "extended": false
+    },
+    {
+      "code": "KeyH",
+      "vk": 72,
+      "extended": false
+    },
+    {
+      "code": "KeyI",
+      "vk": 73,
+      "extended": false
+    },
+    {
+      "code": "KeyJ",
+      "vk": 74,
+      "extended": false
+    },
+    {
+      "code": "KeyK",
+      "vk": 75,
+      "extended": false
+    },
+    {
+      "code": "KeyL",
+      "vk": 76,
+      "extended": false
+    },
+    {
+      "code": "KeyM",
+      "vk": 77,
+      "extended": false
+    },
+    {
+      "code": "KeyN",
+      "vk": 78,
+      "extended": false
+    },
+    {
+      "code": "KeyO",
+      "vk": 79,
+      "extended": false
+    },
+    {
+      "code": "KeyP",
+      "vk": 80,
+      "extended": false
+    },
+    {
+      "code": "KeyQ",
+      "vk": 81,
+      "extended": false
+    },
+    {
+      "code": "KeyR",
+      "vk": 82,
+      "extended": false
+    },
+    {
+      "code": "KeyS",
+      "vk": 83,
+      "extended": false
+    },
+    {
+      "code": "KeyT",
+      "vk": 84,
+      "extended": false
+    },
+    {
+      "code": "KeyU",
+      "vk": 85,
+      "extended": false
+    },
+    {
+      "code": "KeyV",
+      "vk": 86,
+      "extended": false
+    },
+    {
+      "code": "KeyW",
+      "vk": 87,
+      "extended": false
+    },
+    {
+      "code": "KeyX",
+      "vk": 88,
+      "extended": false
+    },
+    {
+      "code": "KeyY",
+      "vk": 89,
+      "extended": false
+    },
+    {
+      "code": "KeyZ",
+      "vk": 90,
+      "extended": false
+    },
+    {
+      "code": "Digit0",
+      "vk": 48,
+      "extended": false
+    },
+    {
+      "code": "Digit1",
+      "vk": 49,
+      "extended": false
+    },
+    {
+      "code": "Digit2",
+      "vk": 50,
+      "extended": false
+    },
+    {
+      "code": "Digit3",
+      "vk": 51,
+      "extended": false
+    },
+    {
+      "code": "Digit4",
+      "vk": 52,
+      "extended": false
+    },
+    {
+      "code": "Digit5",
+      "vk": 53,
+      "extended": false
+    },
+    {
+      "code": "Digit6",
+      "vk": 54,
+      "extended": false
+    },
+    {
+      "code": "Digit7",
+      "vk": 55,
+      "extended": false
+    },
+    {
+      "code": "Digit8",
+      "vk": 56,
+      "extended": false
+    },
+    {
+      "code": "Digit9",
+      "vk": 57,
+      "extended": false
+    },
+    {
+      "code": "Backquote",
+      "vk": 192,
+      "extended": false
+    },
+    {
+      "code": "Minus",
+      "vk": 189,
+      "extended": false
+    },
+    {
+      "code": "Equal",
+      "vk": 187,
+      "extended": false
+    },
+    {
+      "code": "BracketLeft",
+      "vk": 219,
+      "extended": false
+    },
+    {
+      "code": "BracketRight",
+      "vk": 221,
+      "extended": false
+    },
+    {
+      "code": "Backslash",
+      "vk": 220,
+      "extended": false
+    },
+    {
+      "code": "Semicolon",
+      "vk": 186,
+      "extended": false
+    },
+    {
+      "code": "Quote",
+      "vk": 222,
+      "extended": false
+    },
+    {
+      "code": "Comma",
+      "vk": 188,
+      "extended": false
+    },
+    {
+      "code": "Period",
+      "vk": 190,
+      "extended": false
+    },
+    {
+      "code": "Slash",
+      "vk": 191,
+      "extended": false
+    },
+    {
+      "code": "Enter",
+      "vk": 13,
+      "extended": false
+    },
+    {
+      "code": "Escape",
+      "vk": 27,
+      "extended": false
+    },
+    {
+      "code": "Tab",
+      "vk": 9,
+      "extended": false
+    },
+    {
+      "code": "Backspace",
+      "vk": 8,
+      "extended": false
+    },
+    {
+      "code": "Delete",
+      "vk": 46,
+      "extended": true
+    },
+    {
+      "code": "Insert",
+      "vk": 45,
+      "extended": true
+    },
+    {
+      "code": "Home",
+      "vk": 36,
+      "extended": true
+    },
+    {
+      "code": "End",
+      "vk": 35,
+      "extended": true
+    },
+    {
+      "code": "PageUp",
+      "vk": 33,
+      "extended": true
+    },
+    {
+      "code": "PageDown",
+      "vk": 34,
+      "extended": true
+    },
+    {
+      "code": "ArrowUp",
+      "vk": 38,
+      "extended": true
+    },
+    {
+      "code": "ArrowDown",
+      "vk": 40,
+      "extended": true
+    },
+    {
+      "code": "ArrowLeft",
+      "vk": 37,
+      "extended": true
+    },
+    {
+      "code": "ArrowRight",
+      "vk": 39,
+      "extended": true
+    },
+    {
+      "code": "Space",
+      "vk": 32,
+      "extended": false
+    },
+    {
+      "code": "ShiftLeft",
+      "vk": 160,
+      "extended": false
+    },
+    {
+      "code": "ShiftRight",
+      "vk": 161,
+      "extended": false
+    },
+    {
+      "code": "ControlLeft",
+      "vk": 162,
+      "extended": false
+    },
+    {
+      "code": "ControlRight",
+      "vk": 163,
+      "extended": true
+    },
+    {
+      "code": "AltLeft",
+      "vk": 164,
+      "extended": false
+    },
+    {
+      "code": "AltRight",
+      "vk": 165,
+      "extended": true
+    },
+    {
+      "code": "MetaLeft",
+      "vk": 91,
+      "extended": true
+    },
+    {
+      "code": "MetaRight",
+      "vk": 92,
+      "extended": true
+    },
+    {
+      "code": "F1",
+      "vk": 112,
+      "extended": false
+    },
+    {
+      "code": "F2",
+      "vk": 113,
+      "extended": false
+    },
+    {
+      "code": "F3",
+      "vk": 114,
+      "extended": false
+    },
+    {
+      "code": "F4",
+      "vk": 115,
+      "extended": false
+    },
+    {
+      "code": "F5",
+      "vk": 116,
+      "extended": false
+    },
+    {
+      "code": "F6",
+      "vk": 117,
+      "extended": false
+    },
+    {
+      "code": "F7",
+      "vk": 118,
+      "extended": false
+    },
+    {
+      "code": "F8",
+      "vk": 119,
+      "extended": false
+    },
+    {
+      "code": "F9",
+      "vk": 120,
+      "extended": false
+    },
+    {
+      "code": "F10",
+      "vk": 121,
+      "extended": false
+    },
+    {
+      "code": "F11",
+      "vk": 122,
+      "extended": false
+    },
+    {
+      "code": "F12",
+      "vk": 123,
+      "extended": false
+    },
+    {
+      "code": "CapsLock",
+      "vk": 20,
+      "extended": false
+    },
+    {
+      "code": "NumLock",
+      "vk": 144,
+      "extended": true
+    },
+    {
+      "code": "ScrollLock",
+      "vk": 145,
+      "extended": false
+    },
+    {
+      "code": "Pause",
+      "vk": 19,
+      "extended": false
+    },
+    {
+      "code": "PrintScreen",
+      "vk": 44,
+      "extended": true
+    }
+  ]
+}

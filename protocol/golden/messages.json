@@ -1,0 +1,907 @@
+{
+  "fixtureVersion": 1,
+  "protocolVersion": 1,
+  "description": "Valid Strandis v1 JSON messages for Rust and Kotlin tests. Senders omit absent optional fields; nullable optional fields may be omitted or null.",
+  "directionValues": [
+    "server->client",
+    "client->server"
+  ],
+  "phaseValues": [
+    "pre-auth",
+    "post-auth"
+  ],
+  "messages": [
+    {
+      "name": "hello_password",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "hello",
+        "protocolVersion": 1,
+        "hostName": "Strandis Host",
+        "authMode": "password"
+      }
+    },
+    {
+      "name": "hello_approval",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "hello",
+        "protocolVersion": 1,
+        "hostName": "Desk PC",
+        "authMode": "approval"
+      }
+    },
+    {
+      "name": "auth_session_password_formatted",
+      "direction": "client->server",
+      "phase": "pre-auth",
+      "message": {
+        "type": "auth",
+        "protocolVersion": 1,
+        "password": "7K3M-9QX2-V8RT",
+        "clientName": "Android controller"
+      }
+    },
+    {
+      "name": "auth_session_password_lowercase_spaces",
+      "direction": "client->server",
+      "phase": "pre-auth",
+      "message": {
+        "type": "auth",
+        "protocolVersion": 1,
+        "password": "7k3m 9qx2 v8rt",
+        "clientName": "Android controller"
+      }
+    },
+    {
+      "name": "auth_permanent_password",
+      "direction": "client->server",
+      "phase": "pre-auth",
+      "message": {
+        "type": "auth",
+        "protocolVersion": 1,
+        "password": "strandis-synthetic-permanent-pw-001",
+        "clientName": "Desktop controller"
+      }
+    },
+    {
+      "name": "auth_approval_omitted_password",
+      "direction": "client->server",
+      "phase": "pre-auth",
+      "message": {
+        "type": "auth",
+        "protocolVersion": 1,
+        "clientName": "Pixel controller"
+      }
+    },
+    {
+      "name": "auth_approval_null_password",
+      "direction": "client->server",
+      "phase": "pre-auth",
+      "message": {
+        "type": "auth",
+        "protocolVersion": 1,
+        "password": null,
+        "clientName": "Pixel controller"
+      }
+    },
+    {
+      "name": "approvalPending",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "approvalPending"
+      }
+    },
+    {
+      "name": "authOk_default",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "authOk",
+        "protocolVersion": 1,
+        "sessionId": 1,
+        "permissions": {
+          "control": true
+        },
+        "stream": {
+          "maxWidth": 1600,
+          "maxFps": 15,
+          "quality": 55
+        }
+      }
+    },
+    {
+      "name": "authOk_control_false",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "authOk",
+        "protocolVersion": 1,
+        "sessionId": 42,
+        "permissions": {
+          "control": false
+        },
+        "stream": {
+          "maxWidth": 1920,
+          "maxFps": 20,
+          "quality": 70
+        }
+      }
+    },
+    {
+      "name": "authErr_unsupportedVersion",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "authErr",
+        "code": "unsupportedVersion"
+      }
+    },
+    {
+      "name": "authErr_busy",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "authErr",
+        "code": "busy"
+      }
+    },
+    {
+      "name": "authErr_locked",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "authErr",
+        "code": "locked",
+        "retryAfterMs": 16000
+      }
+    },
+    {
+      "name": "authErr_locked_min_retry",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "authErr",
+        "code": "locked",
+        "retryAfterMs": 1
+      }
+    },
+    {
+      "name": "authErr_invalidCredentials",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "authErr",
+        "code": "invalidCredentials"
+      }
+    },
+    {
+      "name": "authErr_approvalDenied",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "authErr",
+        "code": "approvalDenied"
+      }
+    },
+    {
+      "name": "authErr_protocolError",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "authErr",
+        "code": "protocolError",
+        "message": "malformed frame"
+      }
+    },
+    {
+      "name": "authErr_internalError",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "authErr",
+        "code": "internalError",
+        "message": null
+      }
+    },
+    {
+      "name": "authErr_timeout",
+      "direction": "server->client",
+      "phase": "pre-auth",
+      "message": {
+        "type": "authErr",
+        "code": "timeout"
+      }
+    },
+    {
+      "name": "configureStream_default",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "configureStream",
+        "maxWidth": 1600,
+        "maxFps": 15,
+        "quality": 55
+      }
+    },
+    {
+      "name": "configureStream_min",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "configureStream",
+        "maxWidth": 640,
+        "maxFps": 5,
+        "quality": 40
+      }
+    },
+    {
+      "name": "configureStream_max",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "configureStream",
+        "maxWidth": 2560,
+        "maxFps": 24,
+        "quality": 85
+      }
+    },
+    {
+      "name": "configureStream_mid",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "configureStream",
+        "maxWidth": 1920,
+        "maxFps": 20,
+        "quality": 70
+      }
+    },
+    {
+      "name": "streamState_running",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "streamState",
+        "state": "running",
+        "requested": {
+          "maxWidth": 1600,
+          "maxFps": 15,
+          "quality": 55
+        },
+        "effective": {
+          "width": 1600,
+          "height": 900,
+          "fps": 15,
+          "quality": 55
+        }
+      }
+    },
+    {
+      "name": "streamState_paused",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "streamState",
+        "state": "paused",
+        "requested": {
+          "maxWidth": 1600,
+          "maxFps": 15,
+          "quality": 55
+        },
+        "effective": {
+          "width": 1600,
+          "height": 900,
+          "fps": 15,
+          "quality": 55
+        },
+        "reason": "host paused capture"
+      }
+    },
+    {
+      "name": "streamState_stopped",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "streamState",
+        "state": "stopped",
+        "requested": {
+          "maxWidth": 1920,
+          "maxFps": 20,
+          "quality": 70
+        },
+        "effective": {
+          "width": 1280,
+          "height": 720,
+          "fps": 8,
+          "quality": 40
+        },
+        "reason": "primary display changed"
+      }
+    },
+    {
+      "name": "streamState_error",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "streamState",
+        "state": "error",
+        "requested": {
+          "maxWidth": 1600,
+          "maxFps": 15,
+          "quality": 55
+        },
+        "effective": {
+          "width": 1600,
+          "height": 900,
+          "fps": 15,
+          "quality": 55
+        },
+        "reason": "capture failed"
+      }
+    },
+    {
+      "name": "permissionUpdate_control_false",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "permissionUpdate",
+        "permissions": {
+          "control": false
+        }
+      }
+    },
+    {
+      "name": "permissionUpdate_control_true",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "permissionUpdate",
+        "permissions": {
+          "control": true
+        }
+      }
+    },
+    {
+      "name": "ping",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "ping",
+        "id": 7,
+        "clientTimeMs": 1234567890123
+      }
+    },
+    {
+      "name": "pong",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "pong",
+        "id": 7,
+        "clientTimeMs": 1234567890123
+      }
+    },
+    {
+      "name": "streamStats",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "streamStats",
+        "framesReceived": 900,
+        "framesDropped": 3,
+        "bytesReceived": 41234567,
+        "decodeMsAvg": 12,
+        "rttMs": 4
+      }
+    },
+    {
+      "name": "error_protocolError",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "error",
+        "code": "protocolError",
+        "message": "invalid input event"
+      }
+    },
+    {
+      "name": "error_permissionDenied",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "error",
+        "code": "permissionDenied",
+        "message": null
+      }
+    },
+    {
+      "name": "error_internalError",
+      "direction": "server->client",
+      "phase": "post-auth",
+      "message": {
+        "type": "error",
+        "code": "internalError",
+        "message": "capture stopped"
+      }
+    },
+    {
+      "name": "input_pointerMove",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "input",
+        "events": [
+          {
+            "event": "pointerMove",
+            "x": 32768,
+            "y": 16384
+          }
+        ]
+      }
+    },
+    {
+      "name": "input_pointerClick",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "input",
+        "events": [
+          {
+            "event": "pointerMove",
+            "x": 1000,
+            "y": 2000
+          },
+          {
+            "event": "pointerButton",
+            "x": 1000,
+            "y": 2000,
+            "button": "left",
+            "pressed": true
+          },
+          {
+            "event": "pointerButton",
+            "x": 1000,
+            "y": 2000,
+            "button": "left",
+            "pressed": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "input_wheel",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "input",
+        "events": [
+          {
+            "event": "wheel",
+            "x": 0,
+            "y": 65535,
+            "deltaX": -120,
+            "deltaY": 240
+          }
+        ]
+      }
+    },
+    {
+      "name": "input_wheel_limits",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "input",
+        "events": [
+          {
+            "event": "wheel",
+            "x": 65535,
+            "y": 0,
+            "deltaX": 1200,
+            "deltaY": -1200
+          }
+        ]
+      }
+    },
+    {
+      "name": "input_keys",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "input",
+        "events": [
+          {
+            "event": "key",
+            "code": "ControlLeft",
+            "action": "down"
+          },
+          {
+            "event": "key",
+            "code": "KeyC",
+            "action": "down"
+          },
+          {
+            "event": "key",
+            "code": "KeyC",
+            "action": "up"
+          },
+          {
+            "event": "key",
+            "code": "ControlLeft",
+            "action": "up"
+          }
+        ]
+      }
+    },
+    {
+      "name": "input_unknown_key_code_ignored",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "input",
+        "events": [
+          {
+            "event": "key",
+            "code": "FutureKey",
+            "action": "down"
+          }
+        ]
+      }
+    },
+    {
+      "name": "input_text_unicode",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "input",
+        "events": [
+          {
+            "event": "text",
+            "text": "Grüße, 世界! 😀"
+          }
+        ]
+      }
+    },
+    {
+      "name": "input_batch_64_pointerMoves",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "input",
+        "events": [
+          {
+            "event": "pointerMove",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "event": "pointerMove",
+            "x": 1000,
+            "y": 500
+          },
+          {
+            "event": "pointerMove",
+            "x": 2000,
+            "y": 1000
+          },
+          {
+            "event": "pointerMove",
+            "x": 3000,
+            "y": 1500
+          },
+          {
+            "event": "pointerMove",
+            "x": 4000,
+            "y": 2000
+          },
+          {
+            "event": "pointerMove",
+            "x": 5000,
+            "y": 2500
+          },
+          {
+            "event": "pointerMove",
+            "x": 6000,
+            "y": 3000
+          },
+          {
+            "event": "pointerMove",
+            "x": 7000,
+            "y": 3500
+          },
+          {
+            "event": "pointerMove",
+            "x": 8000,
+            "y": 4000
+          },
+          {
+            "event": "pointerMove",
+            "x": 9000,
+            "y": 4500
+          },
+          {
+            "event": "pointerMove",
+            "x": 10000,
+            "y": 5000
+          },
+          {
+            "event": "pointerMove",
+            "x": 11000,
+            "y": 5500
+          },
+          {
+            "event": "pointerMove",
+            "x": 12000,
+            "y": 6000
+          },
+          {
+            "event": "pointerMove",
+            "x": 13000,
+            "y": 6500
+          },
+          {
+            "event": "pointerMove",
+            "x": 14000,
+            "y": 7000
+          },
+          {
+            "event": "pointerMove",
+            "x": 15000,
+            "y": 7500
+          },
+          {
+            "event": "pointerMove",
+            "x": 16000,
+            "y": 8000
+          },
+          {
+            "event": "pointerMove",
+            "x": 17000,
+            "y": 8500
+          },
+          {
+            "event": "pointerMove",
+            "x": 18000,
+            "y": 9000
+          },
+          {
+            "event": "pointerMove",
+            "x": 19000,
+            "y": 9500
+          },
+          {
+            "event": "pointerMove",
+            "x": 20000,
+            "y": 10000
+          },
+          {
+            "event": "pointerMove",
+            "x": 21000,
+            "y": 10500
+          },
+          {
+            "event": "pointerMove",
+            "x": 22000,
+            "y": 11000
+          },
+          {
+            "event": "pointerMove",
+            "x": 23000,
+            "y": 11500
+          },
+          {
+            "event": "pointerMove",
+            "x": 24000,
+            "y": 12000
+          },
+          {
+            "event": "pointerMove",
+            "x": 25000,
+            "y": 12500
+          },
+          {
+            "event": "pointerMove",
+            "x": 26000,
+            "y": 13000
+          },
+          {
+            "event": "pointerMove",
+            "x": 27000,
+            "y": 13500
+          },
+          {
+            "event": "pointerMove",
+            "x": 28000,
+            "y": 14000
+          },
+          {
+            "event": "pointerMove",
+            "x": 29000,
+            "y": 14500
+          },
+          {
+            "event": "pointerMove",
+            "x": 30000,
+            "y": 15000
+          },
+          {
+            "event": "pointerMove",
+            "x": 31000,
+            "y": 15500
+          },
+          {
+            "event": "pointerMove",
+            "x": 32000,
+            "y": 16000
+          },
+          {
+            "event": "pointerMove",
+            "x": 33000,
+            "y": 16500
+          },
+          {
+            "event": "pointerMove",
+            "x": 34000,
+            "y": 17000
+          },
+          {
+            "event": "pointerMove",
+            "x": 35000,
+            "y": 17500
+          },
+          {
+            "event": "pointerMove",
+            "x": 36000,
+            "y": 18000
+          },
+          {
+            "event": "pointerMove",
+            "x": 37000,
+            "y": 18500
+          },
+          {
+            "event": "pointerMove",
+            "x": 38000,
+            "y": 19000
+          },
+          {
+            "event": "pointerMove",
+            "x": 39000,
+            "y": 19500
+          },
+          {
+            "event": "pointerMove",
+            "x": 40000,
+            "y": 20000
+          },
+          {
+            "event": "pointerMove",
+            "x": 41000,
+            "y": 20500
+          },
+          {
+            "event": "pointerMove",
+            "x": 42000,
+            "y": 21000
+          },
+          {
+            "event": "pointerMove",
+            "x": 43000,
+            "y": 21500
+          },
+          {
+            "event": "pointerMove",
+            "x": 44000,
+            "y": 22000
+          },
+          {
+            "event": "pointerMove",
+            "x": 45000,
+            "y": 22500
+          },
+          {
+            "event": "pointerMove",
+            "x": 46000,
+            "y": 23000
+          },
+          {
+            "event": "pointerMove",
+            "x": 47000,
+            "y": 23500
+          },
+          {
+            "event": "pointerMove",
+            "x": 48000,
+            "y": 24000
+          },
+          {
+            "event": "pointerMove",
+            "x": 49000,
+            "y": 24500
+          },
+          {
+            "event": "pointerMove",
+            "x": 50000,
+            "y": 25000
+          },
+          {
+            "event": "pointerMove",
+            "x": 51000,
+            "y": 25500
+          },
+          {
+            "event": "pointerMove",
+            "x": 52000,
+            "y": 26000
+          },
+          {
+            "event": "pointerMove",
+            "x": 53000,
+            "y": 26500
+          },
+          {
+            "event": "pointerMove",
+            "x": 54000,
+            "y": 27000
+          },
+          {
+            "event": "pointerMove",
+            "x": 55000,
+            "y": 27500
+          },
+          {
+            "event": "pointerMove",
+            "x": 56000,
+            "y": 28000
+          },
+          {
+            "event": "pointerMove",
+            "x": 57000,
+            "y": 28500
+          },
+          {
+            "event": "pointerMove",
+            "x": 58000,
+            "y": 29000
+          },
+          {
+            "event": "pointerMove",
+            "x": 59000,
+            "y": 29500
+          },
+          {
+            "event": "pointerMove",
+            "x": 60000,
+            "y": 30000
+          },
+          {
+            "event": "pointerMove",
+            "x": 61000,
+            "y": 30500
+          },
+          {
+            "event": "pointerMove",
+            "x": 62000,
+            "y": 31000
+          },
+          {
+            "event": "pointerMove",
+            "x": 63000,
+            "y": 31500
+          }
+        ]
+      }
+    },
+    {
+      "name": "bye",
+      "direction": "client->server",
+      "phase": "post-auth",
+      "message": {
+        "type": "bye"
+      }
+    }
+  ]
+}

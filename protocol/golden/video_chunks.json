@@ -1,0 +1,463 @@
+{
+  "fixtureVersion": 1,
+  "protocolVersion": 1,
+  "description": "Golden VIDEO_CHUNK payload/header vectors. VIDEO_CHUNK payload = frameId:u32 BE, offset:u32 BE, totalLen:u32 BE, flags:u8, data[1..=16366]. flags: bit0 FIRST=0x01, bit1 LAST=0x02; bits 2..7 zero. dataHex=null means dataLength synthetic zero bytes. All valid cases must produce the expected completed frames; all invalid cases must raise protocolError.",
+  "flags": {
+    "FIRST": 1,
+    "LAST": 2,
+    "FIRST_LAST": 3,
+    "NONE": 0
+  },
+  "limits": {
+    "minPayloadLength": 14,
+    "maxPayloadLength": 16379,
+    "minDataLength": 1,
+    "maxDataLength": 16366,
+    "maxTotalLen": 2097152,
+    "maxFrameLength": 16384
+  },
+  "valid": [
+    {
+      "name": "single_chunk_complete",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 4,
+          "flags": 3,
+          "dataHex": "ffd8ffd9",
+          "dataLength": 4
+        }
+      ],
+      "expected": {
+        "completedFrameIds": [
+          1
+        ],
+        "completedHex": [
+          "ffd8ffd9"
+        ],
+        "droppedFrameIds": []
+      }
+    },
+    {
+      "name": "two_chunks_first_last",
+      "chunks": [
+        {
+          "frameId": 7,
+          "offset": 0,
+          "totalLen": 7,
+          "flags": 1,
+          "dataHex": "ffd8ffe0",
+          "dataLength": 4
+        },
+        {
+          "frameId": 7,
+          "offset": 4,
+          "totalLen": 7,
+          "flags": 2,
+          "dataHex": "00ffd9",
+          "dataLength": 3
+        }
+      ],
+      "expected": {
+        "completedFrameIds": [
+          7
+        ],
+        "completedHex": [
+          "ffd8ffe000ffd9"
+        ],
+        "droppedFrameIds": []
+      }
+    },
+    {
+      "name": "three_chunks_with_middle",
+      "chunks": [
+        {
+          "frameId": 8,
+          "offset": 0,
+          "totalLen": 12,
+          "flags": 1,
+          "dataHex": "ffd8ffe000",
+          "dataLength": 5
+        },
+        {
+          "frameId": 8,
+          "offset": 5,
+          "totalLen": 12,
+          "flags": 0,
+          "dataHex": "104a4646",
+          "dataLength": 4
+        },
+        {
+          "frameId": 8,
+          "offset": 9,
+          "totalLen": 12,
+          "flags": 2,
+          "dataHex": "00ffd9",
+          "dataLength": 3
+        }
+      ],
+      "expected": {
+        "completedFrameIds": [
+          8
+        ],
+        "completedHex": [
+          "ffd8ffe000104a464600ffd9"
+        ],
+        "droppedFrameIds": []
+      }
+    },
+    {
+      "name": "first_resets_incomplete_frame",
+      "chunks": [
+        {
+          "frameId": 10,
+          "offset": 0,
+          "totalLen": 10,
+          "flags": 1,
+          "dataHex": "ffd8ffe000",
+          "dataLength": 5
+        },
+        {
+          "frameId": 11,
+          "offset": 0,
+          "totalLen": 4,
+          "flags": 3,
+          "dataHex": "ffd8ffd9",
+          "dataLength": 4
+        }
+      ],
+      "expected": {
+        "completedFrameIds": [
+          11
+        ],
+        "completedHex": [
+          "ffd8ffd9"
+        ],
+        "droppedFrameIds": [
+          10
+        ]
+      }
+    }
+  ],
+  "headerVectors": [
+    {
+      "name": "min_valid_chunk",
+      "frameId": 1,
+      "offset": 0,
+      "totalLen": 1,
+      "flags": 3,
+      "dataLength": 1,
+      "headerHex": "00000001000000000000000103",
+      "payloadLength": 14,
+      "frameLength": 19
+    },
+    {
+      "name": "max_valid_chunk_payload",
+      "frameId": 4294967295,
+      "offset": 0,
+      "totalLen": 2097152,
+      "flags": 1,
+      "dataLength": 16366,
+      "headerHex": "ffffffff000000000020000001",
+      "payloadLength": 16379,
+      "frameLength": 16384
+    },
+    {
+      "name": "single_chunk_max_data",
+      "frameId": 1,
+      "offset": 0,
+      "totalLen": 16366,
+      "flags": 3,
+      "dataLength": 16366,
+      "headerHex": "000000010000000000003fee03",
+      "payloadLength": 16379,
+      "frameLength": 16384
+    },
+    {
+      "name": "middle_chunk",
+      "frameId": 8,
+      "offset": 5,
+      "totalLen": 12,
+      "flags": 0,
+      "dataLength": 4,
+      "headerHex": "00000008000000050000000c00",
+      "payloadLength": 17,
+      "frameLength": 22
+    }
+  ],
+  "invalid": [
+    {
+      "name": "empty_data",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 4,
+          "flags": 3,
+          "dataHex": "",
+          "dataLength": 0
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "emptyData"
+    },
+    {
+      "name": "reserved_flag_bit",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 4,
+          "flags": 7,
+          "dataHex": "ffd8ffd9",
+          "dataLength": 4
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "reservedFlag"
+    },
+    {
+      "name": "first_offset_nonzero",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 1,
+          "totalLen": 2,
+          "flags": 3,
+          "dataHex": "0102",
+          "dataLength": 2
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "firstOffsetNonZero"
+    },
+    {
+      "name": "continuation_without_partial",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 4,
+          "flags": 2,
+          "dataHex": "ffd8ffd9",
+          "dataLength": 4
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "unexpectedContinuation"
+    },
+    {
+      "name": "first_without_first_flag",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 8,
+          "flags": 0,
+          "dataHex": "ffd8ffe0",
+          "dataLength": 4
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "firstMissing"
+    },
+    {
+      "name": "contiguous_gap",
+      "chunks": [
+        {
+          "frameId": 2,
+          "offset": 0,
+          "totalLen": 8,
+          "flags": 1,
+          "dataHex": "01020304",
+          "dataLength": 4
+        },
+        {
+          "frameId": 2,
+          "offset": 5,
+          "totalLen": 8,
+          "flags": 2,
+          "dataHex": "050607",
+          "dataLength": 3
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "nonContiguousOffset"
+    },
+    {
+      "name": "total_len_changed_between_chunks",
+      "chunks": [
+        {
+          "frameId": 3,
+          "offset": 0,
+          "totalLen": 8,
+          "flags": 1,
+          "dataHex": "01020304",
+          "dataLength": 4
+        },
+        {
+          "frameId": 3,
+          "offset": 4,
+          "totalLen": 9,
+          "flags": 2,
+          "dataHex": "0506070809",
+          "dataLength": 5
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "totalLenMismatch"
+    },
+    {
+      "name": "frame_id_changed_between_chunks",
+      "chunks": [
+        {
+          "frameId": 5,
+          "offset": 0,
+          "totalLen": 8,
+          "flags": 1,
+          "dataHex": "01020304",
+          "dataLength": 4
+        },
+        {
+          "frameId": 6,
+          "offset": 4,
+          "totalLen": 8,
+          "flags": 2,
+          "dataHex": "05060708",
+          "dataLength": 4
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "frameIdMismatch"
+    },
+    {
+      "name": "data_exceeds_total_len",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 2,
+          "flags": 3,
+          "dataHex": "ffd8ffd9",
+          "dataLength": 4
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "dataExceedsTotal"
+    },
+    {
+      "name": "last_before_total_len",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 8,
+          "flags": 3,
+          "dataHex": "ffd8ffd9",
+          "dataLength": 4
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "lastBeforeTotal"
+    },
+    {
+      "name": "non_last_reaches_total_len",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 4,
+          "flags": 1,
+          "dataHex": "ffd8ffd9",
+          "dataLength": 4
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "nonLastReachesTotal"
+    },
+    {
+      "name": "chunk_exceeds_total_len",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 4,
+          "flags": 1,
+          "dataHex": "0102030405",
+          "dataLength": 5
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "chunkExceedsTotal"
+    },
+    {
+      "name": "total_len_zero",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 0,
+          "flags": 3,
+          "dataHex": "ff",
+          "dataLength": 1
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "totalLenOutOfRange"
+    },
+    {
+      "name": "total_len_above_max",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 2097153,
+          "flags": 3,
+          "dataHex": null,
+          "dataLength": 4
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "totalLenOutOfRange"
+    },
+    {
+      "name": "chunk_payload_too_large",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 16367,
+          "flags": 3,
+          "dataHex": null,
+          "dataLength": 16367
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "payloadTooLarge"
+    },
+    {
+      "name": "continuation_after_completed_frame",
+      "chunks": [
+        {
+          "frameId": 1,
+          "offset": 0,
+          "totalLen": 4,
+          "flags": 3,
+          "dataHex": "ffd8ffd9",
+          "dataLength": 4
+        },
+        {
+          "frameId": 1,
+          "offset": 4,
+          "totalLen": 8,
+          "flags": 0,
+          "dataHex": "01020304",
+          "dataLength": 4
+        }
+      ],
+      "expectedError": "protocolError",
+      "reason": "unexpectedContinuation"
+    }
+  ]
+}

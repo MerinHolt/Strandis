@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Strandis Channel Spike</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0b0d12;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #frame {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #000;
+      }
+      #overlay {
+        position: fixed;
+        left: 12px;
+        bottom: 10px;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font: 12px/1.4 Consolas, "Cascadia Mono", monospace;
+        color: #d6e2ff;
+        background: rgba(0, 0, 0, 0.55);
+        white-space: pre;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"><canvas id="frame" width="1600" height="900"></canvas></div>
+    <div id="overlay">starting</div>
+    <script src="report.js" defer></script>
+    <script src="app.js" defer></script>
+  </body>
+</html>

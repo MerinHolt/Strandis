@@ -1,0 +1,13 @@
+# Root Cargo workspace for Strandis.
+#
+# `spikes/tls` is the only spike folded into the workspace. The Tauri Channel
+# spike at `spikes/channel/src-tauri` stays an independent workspace (it pins
+# Tauri and its own release profile). `crates/*` members are picked up
+# automatically; `desktop/src-tauri` is the shipped Tauri v2 desktop shell.
+[workspace]
+resolver = "2"
+members = ["crates/*", "spikes/tls", "desktop/src-tauri"]
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.98"

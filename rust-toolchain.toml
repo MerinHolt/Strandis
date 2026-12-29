@@ -1,0 +1,9 @@
+# Rust toolchain for the Strandis workspace.
+#
+# Host stable currently resolves to Rust 1.98.0 (x86_64-pc-windows-msvc).
+# Pinning `channel = "stable"` reuses the already-installed toolchain and its
+# rustfmt/clippy components without installing another ~1.4 GB copy on C:.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

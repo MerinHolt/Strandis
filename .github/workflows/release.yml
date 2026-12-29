@@ -1,0 +1,393 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  desktop:
+    name: Windows desktop installer
+    runs-on: windows-latest
+    env:
+      STRANDIS_GITHUB_REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Validate release tag
+        shell: bash
+        run: bash .github/scripts/validate-release-tag.sh
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: '. -> target'
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build desktop renderer
+        working-directory: desktop
+        run: npm run build
+
+      - name: Check repository invariants
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/check-invariants.ps1
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run Rust tests
+        run: cargo test --workspace
+
+      - name: Apply release version to Tauri config
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:VERSION
+          if ([string]::IsNullOrWhiteSpace($version)) { throw 'VERSION is empty.' }
+          if ($version -notmatch '\A(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\z') {
+            throw "VERSION '$version' is not a valid release version."
+          }
+          $configPath = 'desktop/src-tauri/tauri.conf.json'
+          node -e "const fs = require('fs'); const p = process.argv[1]; const c = JSON.parse(fs.readFileSync(p, 'utf8')); c.version = process.env.VERSION; fs.writeFileSync(p, JSON.stringify(c, null, 2) + '\n');" $configPath
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to patch tauri.conf.json version.' }
+          node -e "const fs = require('fs'); const c = JSON.parse(fs.readFileSync(process.argv[1], 'utf8')); if (c.version !== process.env.VERSION) { console.error('Version mismatch: ' + c.version); process.exit(1); } console.log('tauri.conf.json version: ' + c.version);" $configPath
+          if ($LASTEXITCODE -ne 0) { throw 'tauri.conf.json version verification failed.' }
+
+      - name: Clean previous NSIS bundle output
+        shell: pwsh
+        run: |
+          foreach ($dir in @('target/release/bundle/nsis', 'desktop/src-tauri/target/release/bundle/nsis')) {
+            if (Test-Path -LiteralPath $dir) {
+              Remove-Item -LiteralPath $dir -Recurse -Force
+            }
+          }
+
+      - name: Build NSIS installer with updater artifacts
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm exec -- tauri build --bundles nsis
+
+      - name: Stage Windows release artifacts and generate latest.json
+        shell: pwsh
+        env:
+          RELEASE_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:VERSION
+          $repo = $env:RELEASE_REPO
+          $tag = $env:RELEASE_TAG
+          if ([string]::IsNullOrWhiteSpace($version)) { throw 'VERSION is empty.' }
+          if ([string]::IsNullOrWhiteSpace($repo)) { throw 'RELEASE_REPO is empty.' }
+          if ([string]::IsNullOrWhiteSpace($tag)) { throw 'RELEASE_TAG is empty.' }
+          if ($tag -ne "v$version") { throw "RELEASE_TAG '$tag' does not match VERSION '$version'." }
+          $candidates = @('target\release\bundle\nsis', 'desktop\src-tauri\target\release\bundle\nsis')
+          $bundleDir = $null
+          foreach ($candidate in $candidates) {
+            if (Test-Path -LiteralPath $candidate -PathType Container) {
+              $bundleDir = $candidate
+              break
+            }
+          }
+          if (-not $bundleDir) {
+            throw "NSIS bundle directory not found. Looked in: $($candidates -join ', ')"
+          }
+          $installers = @(Get-ChildItem -LiteralPath $bundleDir -Filter '*.exe' -File)
+          if ($installers.Count -ne 1) {
+            throw "Expected exactly one NSIS installer in ${bundleDir}, found $($installers.Count)"
+          }
+          $installer = $installers[0]
+          $expectedName = "Strandis_${version}_x64-setup.exe"
+          if ($installer.Name -ne $expectedName) {
+            throw "Unexpected NSIS installer name '$($installer.Name)'; expected '$expectedName'."
+          }
+          $sigPath = "$($installer.FullName).sig"
+          if (-not (Test-Path -LiteralPath $sigPath -PathType Leaf)) {
+            $sigs = @(Get-ChildItem -LiteralPath $bundleDir -Filter '*.sig' -File)
+            if ($sigs.Count -ne 1) {
+              throw "No signature file matching $($installer.Name).sig and expected exactly one .sig in $bundleDir (found $($sigs.Count))"
+            }
+            $sigPath = $sigs[0].FullName
+          }
+          $signature = (Get-Content -LiteralPath $sigPath -Raw).Trim()
+          if ([string]::IsNullOrWhiteSpace($signature)) {
+            throw "Updater signature file is empty: $sigPath"
+          }
+          $stageDir = Join-Path (Get-Location) 'desktop-release'
+          if (Test-Path -LiteralPath $stageDir) {
+            Remove-Item -LiteralPath $stageDir -Recurse -Force
+          }
+          New-Item -ItemType Directory -Path $stageDir | Out-Null
+          Copy-Item -LiteralPath $installer.FullName -Destination (Join-Path $stageDir $installer.Name)
+          Copy-Item -LiteralPath $sigPath -Destination (Join-Path $stageDir "$($installer.Name).sig")
+          $encodedName = [System.Uri]::EscapeDataString($installer.Name)
+          $downloadUrl = "https://github.com/$repo/releases/download/$tag/$encodedName"
+          $pubDate = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+          $latest = [ordered]@{
+            version   = $version
+            notes     = "Strandis $version. See the GitHub release notes for details."
+            pub_date  = $pubDate
+            platforms = [ordered]@{
+              'windows-x86_64' = [ordered]@{
+                signature = $signature
+                url       = $downloadUrl
+              }
+            }
+          }
+          $latestPath = Join-Path $stageDir 'latest.json'
+          $json = ($latest | ConvertTo-Json -Depth 6) -replace "`r`n", "`n"
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText($latestPath, $json + "`n", $utf8NoBom)
+          $parsed = Get-Content -LiteralPath $latestPath -Raw | ConvertFrom-Json
+          if ($parsed.version -ne $version) { throw 'latest.json version mismatch' }
+          if ($parsed.platforms.'windows-x86_64'.url -ne $downloadUrl) { throw 'latest.json url mismatch' }
+          if ([string]::IsNullOrWhiteSpace($parsed.platforms.'windows-x86_64'.signature)) { throw 'latest.json signature missing' }
+          Write-Host "Installer: $($installer.Name)"
+          Write-Host "Signature file: $sigPath (trimmed length $($signature.Length))"
+          Write-Host "Download URL: $downloadUrl"
+          Get-ChildItem -LiteralPath $stageDir | ForEach-Object { Write-Host "Staged: $($_.Name) ($($_.Length) bytes)" }
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: desktop-release
+          path: desktop-release
+          if-no-files-found: error
+
+  android:
+    name: Android release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Validate release tag
+        shell: bash
+        run: bash .github/scripts/validate-release-tag.sh
+
+      - name: Setup Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Decode Android release keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is empty."
+            exit 1
+          fi
+          keystore_path="$RUNNER_TEMP/strandis-release.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$keystore_path"
+          chmod 600 "$keystore_path"
+          if [ ! -s "$keystore_path" ]; then
+            echo "::error::Decoded Android keystore is empty."
+            exit 1
+          fi
+          echo "STRANDIS_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
+          echo "Keystore decoded to $keystore_path"
+
+      - name: Configure Gradle JVM args for the Linux runner
+        shell: bash
+        run: |
+          # Keep Gradle JVM args deterministic on Linux runners via the user-level
+          # gradle.properties (takes precedence over the project-level file, which is
+          # shared with local Windows builds).
+          mkdir -p "$HOME/.gradle"
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' > "$HOME/.gradle/gradle.properties"
+
+      - name: Run release unit tests and assemble release APK
+        working-directory: android
+        env:
+          STRANDIS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          STRANDIS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          STRANDIS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STRANDIS_GITHUB_REPO: ${{ github.repository }}
+        run: |
+          export STRANDIS_VERSION_NAME="$VERSION"
+          export STRANDIS_VERSION_CODE="$VERSION_CODE"
+          chmod +x ./gradlew
+          ./gradlew :app:testReleaseUnitTest :app:assembleRelease --no-daemon --console=plain
+
+      - name: Verify APK signature and alignment
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$sdk_root" ] || [ ! -d "$sdk_root/build-tools/36.0.0" ]; then
+            echo "::error::Android SDK build-tools 36.0.0 not found (ANDROID_HOME/ANDROID_SDK_ROOT unset or wrong)."
+            exit 1
+          fi
+          build_tools="$sdk_root/build-tools/36.0.0"
+          apk="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$apk" ]; then
+            echo "::error::Release APK not found at android/$apk"
+            exit 1
+          fi
+          signer_output="$RUNNER_TEMP/apksigner-output.txt"
+          echo "--- apksigner verify --verbose --print-certs ---"
+          "$build_tools/apksigner" verify --verbose --print-certs "$apk" | tee "$signer_output"
+          if grep -q 'CN=Android Debug' "$signer_output"; then
+            echo "::error::Release APK is signed with the Android debug key."
+            exit 1
+          fi
+          if ! grep -q 'Verifies' "$signer_output"; then
+            echo "::error::apksigner did not report the APK as verified."
+            exit 1
+          fi
+          echo "--- zipalign -c -v 4 ---"
+          "$build_tools/zipalign" -c -v 4 "$apk" | tail -n 3
+
+      - name: Stage APK and SHA-256 checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk_source="android/app/build/outputs/apk/release/app-release.apk"
+          mkdir -p dist
+          apk_name="Strandis-${VERSION}.apk"
+          cp "$apk_source" "dist/$apk_name"
+          hash="$(sha256sum "dist/$apk_name" | cut -d' ' -f1)"
+          printf '%s  %s\n' "$hash" "$apk_name" > "dist/${apk_name}.sha256"
+          echo "APK: $apk_name ($(stat -c%s "dist/$apk_name") bytes)"
+          echo "SHA-256: $hash"
+          cat "dist/${apk_name}.sha256"
+
+      - name: Upload Android release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: android-release
+          path: dist/Strandis-*
+          if-no-files-found: error
+
+      - name: Remove decoded Android release keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/strandis-release.p12"
+
+  publish:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs:
+      - desktop
+      - android
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: desktop-release
+          path: release-assets/desktop
+
+      - name: Download Android artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: android-release
+          path: release-assets/android
+
+      - name: Validate release tag
+        shell: bash
+        run: bash .github/scripts/validate-release-tag.sh
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          echo "--- downloaded assets ---"
+          find release-assets -maxdepth 2 -type f -print | sort
+          installer="Strandis_${version}_x64-setup.exe"
+          apk="Strandis-${version}.apk"
+          test -f "release-assets/desktop/${installer}"
+          test -s "release-assets/desktop/${installer}.sig"
+          test -f release-assets/desktop/latest.json
+          test -f "release-assets/android/${apk}"
+          test -f "release-assets/android/${apk}.sha256"
+          (cd release-assets/android && sha256sum -c "${apk}.sha256")
+          cat > release-notes.md <<EOF
+          ## Strandis ${version}
+
+          ### Windows desktop
+          - NSIS installer with an updater signature (.sig) and latest.json metadata.
+          - Installed copies check GitHub Releases and update in place after you confirm the update prompt.
+
+          ### Android
+          - Signed release APK Strandis-${version}.apk with published SHA-256 checksum Strandis-${version}.apk.sha256.
+          - The in-app updater checks the latest GitHub release and asks you to confirm the download and installation.
+
+          ### Notes
+          - This repository must remain public so both apps can check for updates without authentication.
+          - Builds from before the in-app updater (Wave 1) require a one-time manual install of this release.
+          EOF
+          assets=()
+          while IFS= read -r file; do
+            assets+=("$file")
+          done < <(find release-assets/desktop release-assets/android -maxdepth 1 -type f -print | sort)
+          if [ "${#assets[@]}" -ne 5 ]; then
+            echo "::error::Expected exactly 5 release assets, found ${#assets[@]}: ${assets[*]}"
+            exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; uploading assets with --clobber."
+            gh release upload "$tag" "${assets[@]}" --clobber
+          else
+            gh release create "$tag" "${assets[@]}" \
+              --title "Strandis ${version}" \
+              --notes-file release-notes.md \
+              --verify-tag
+          fi
+          echo "--- release state ---"
+          gh release view "$tag"

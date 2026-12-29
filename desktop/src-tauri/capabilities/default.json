@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Minimal capability for the Strandis main window: core defaults and renderer event listening only. No fs, shell, http or opener plugins.",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:event:default"]
+}

@@ -1,0 +1,285 @@
+{
+  "fixtureVersion": 1,
+  "protocolVersion": 1,
+  "description": "Invite parser golden vectors. Invite = strandis://<host>:<port>?fp=<64 lowercase hex>. Length <= 512 bytes. Valid expectations give the normalized destination (host lowercased/canonicalized without IPv6 brackets, numeric port, fp unchanged). Invalid reasons are informative and follow the precedence documented in protocol/README.md.",
+  "valid": [
+    {
+      "name": "ipv4_basic",
+      "invite": "strandis://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": {
+        "host": "192.168.1.20",
+        "port": 7443,
+        "fp": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "name": "hostname_case_normalized",
+      "invite": "strandis://Desktop-01.LAN:17443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": {
+        "host": "desktop-01.lan",
+        "port": 17443,
+        "fp": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "name": "single_label_hostname",
+      "invite": "strandis://desktop:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": {
+        "host": "desktop",
+        "port": 7443,
+        "fp": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "name": "ipv6_loopback",
+      "invite": "strandis://[::1]:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": {
+        "host": "::1",
+        "port": 7443,
+        "fp": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "name": "ipv6_documentation",
+      "invite": "strandis://[2001:db8::1]:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": {
+        "host": "2001:db8::1",
+        "port": 7443,
+        "fp": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "name": "ipv6_uppercase_normalized",
+      "invite": "strandis://[2001:DB8::1]:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": {
+        "host": "2001:db8::1",
+        "port": 7443,
+        "fp": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "name": "min_port",
+      "invite": "strandis://10.0.0.5:1?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": {
+        "host": "10.0.0.5",
+        "port": 1,
+        "fp": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "name": "max_port",
+      "invite": "strandis://10.0.0.5:65535?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": {
+        "host": "10.0.0.5",
+        "port": 65535,
+        "fp": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "name": "loopback_ipv4",
+      "invite": "strandis://127.0.0.1:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": {
+        "host": "127.0.0.1",
+        "port": 7443,
+        "fp": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "uppercase_scheme",
+      "invite": "STRANDIS://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "wrongScheme"
+    },
+    {
+      "name": "http_scheme",
+      "invite": "http://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "wrongScheme"
+    },
+    {
+      "name": "missing_scheme",
+      "invite": "192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "wrongScheme"
+    },
+    {
+      "name": "user_info",
+      "invite": "strandis://user@192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "userInfo"
+    },
+    {
+      "name": "password_parameter",
+      "invite": "strandis://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef&pw=7K3M-9QX2-V8RT",
+      "reason": "unknownParameter"
+    },
+    {
+      "name": "unknown_parameter",
+      "invite": "strandis://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef&foo=1",
+      "reason": "unknownParameter"
+    },
+    {
+      "name": "duplicate_fp",
+      "invite": "strandis://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef&fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "duplicateParameter"
+    },
+    {
+      "name": "trailing_ampersand",
+      "invite": "strandis://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef&",
+      "reason": "malformedQuery"
+    },
+    {
+      "name": "no_query",
+      "invite": "strandis://192.168.1.20:7443",
+      "reason": "missingFingerprint"
+    },
+    {
+      "name": "empty_query",
+      "invite": "strandis://192.168.1.20:7443?",
+      "reason": "missingFingerprint"
+    },
+    {
+      "name": "missing_fp",
+      "invite": "strandis://192.168.1.20:7443?other=x",
+      "reason": "missingFingerprint"
+    },
+    {
+      "name": "empty_fp",
+      "invite": "strandis://192.168.1.20:7443?fp=",
+      "reason": "invalidFingerprint"
+    },
+    {
+      "name": "short_fp",
+      "invite": "strandis://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcd",
+      "reason": "invalidFingerprint"
+    },
+    {
+      "name": "long_fp",
+      "invite": "strandis://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdefc",
+      "reason": "invalidFingerprint"
+    },
+    {
+      "name": "uppercase_fp",
+      "invite": "strandis://192.168.1.20:7443?fp=0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+      "reason": "invalidFingerprint"
+    },
+    {
+      "name": "nonhex_fp",
+      "invite": "strandis://192.168.1.20:7443?fp=g123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidFingerprint"
+    },
+    {
+      "name": "fragment",
+      "invite": "strandis://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef#frag",
+      "reason": "fragment"
+    },
+    {
+      "name": "path_present",
+      "invite": "strandis://192.168.1.20:7443/x?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidPath"
+    },
+    {
+      "name": "trailing_slash_path",
+      "invite": "strandis://192.168.1.20:7443/?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidPath"
+    },
+    {
+      "name": "missing_port",
+      "invite": "strandis://192.168.1.20?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "missingPort"
+    },
+    {
+      "name": "port_zero",
+      "invite": "strandis://192.168.1.20:0?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidPort"
+    },
+    {
+      "name": "port_too_large",
+      "invite": "strandis://192.168.1.20:65536?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidPort"
+    },
+    {
+      "name": "port_leading_zero",
+      "invite": "strandis://192.168.1.20:07443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidPort"
+    },
+    {
+      "name": "port_empty",
+      "invite": "strandis://192.168.1.20:?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidPort"
+    },
+    {
+      "name": "port_nonnumeric",
+      "invite": "strandis://192.168.1.20:74a3?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidPort"
+    },
+    {
+      "name": "unbracketed_ipv6",
+      "invite": "strandis://2001:db8::1:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidHost"
+    },
+    {
+      "name": "unclosed_ipv6_bracket",
+      "invite": "strandis://[2001:db8::1:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidHost"
+    },
+    {
+      "name": "empty_ipv6_brackets",
+      "invite": "strandis://[]:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidHost"
+    },
+    {
+      "name": "empty_host",
+      "invite": "strandis://:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidHost"
+    },
+    {
+      "name": "bad_ipv4_octet",
+      "invite": "strandis://999.1.1.1:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidHost"
+    },
+    {
+      "name": "ipv4_leading_zero",
+      "invite": "strandis://192.168.001.020:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidHost"
+    },
+    {
+      "name": "hostname_leading_hyphen",
+      "invite": "strandis://-desktop:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidHost"
+    },
+    {
+      "name": "hostname_underscore",
+      "invite": "strandis://desk_top:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidHost"
+    },
+    {
+      "name": "hostname_trailing_dot",
+      "invite": "strandis://desktop.:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidHost"
+    },
+    {
+      "name": "hostname_percent",
+      "invite": "strandis://desk%20top:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidHost"
+    },
+    {
+      "name": "too_long",
+      "invite": "strandis://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "tooLong"
+    },
+    {
+      "name": "trailing_newline",
+      "invite": "strandis://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
+      "reason": "invalidCharacter"
+    },
+    {
+      "name": "leading_space",
+      "invite": " strandis://192.168.1.20:7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidCharacter"
+    },
+    {
+      "name": "embedded_space",
+      "invite": "strandis://192.168.1.20 :7443?fp=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "invalidCharacter"
+    }
+  ]
+}

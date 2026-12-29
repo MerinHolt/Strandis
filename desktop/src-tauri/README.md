@@ -1,0 +1,150 @@
+# Strandis Desktop Shell (Tauri v2)
+
+Tauri v2 shell for Strandis. It hosts the already verified Vue renderer
+(`desktop/src`, built into `desktop/dist`) and wires it to `crates/strandis-core`
+through async commands. All persistence, TLS identity, limits and networking
+live in the core crate; this shell only bridges IPC, events and video frames.
+
+**Status: beta.** The shell ships as a Windows NSIS installer
+(`bundle.active: true`, `targets: ["nsis"]`) with signed auto-updates from
+GitHub Releases. Run it locally with `cargo run` or launch the built executable
+from `target/debug/strandis-desktop.exe`.
+
+## Build and run
+
+```powershell
+# From the repository root
+. .\tools\env.ps1
+cargo build -p strandis-desktop
+cargo run -p strandis-desktop
+```
+
+The renderer bundle is embedded at compile time from `desktop/dist`
+(`frontendDist: "../dist"`, no `devUrl`). Rebuild the renderer first if
+`desktop/src` changed:
+
+```powershell
+Set-Location desktop
+npm run build
+```
+
+Creating the installer with Tauri CLI also requires the updater signing key,
+which is provided only in CI through environment variables:
+
+```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = "<contents of the minisign private key>"
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "<key password>"
+npx tauri build
+```
+
+The matching public key is committed in `tauri.conf.json`
+(`plugins.updater.pubkey`). Never commit the private key.
+
+## Shell layout
+
+- `src/main.rs` - builds `Core` via `Core::with_default_paths(CoreConfig::default())`
+  (initialization failure is fatal), registers the updater plugin and
+  commands, starts the event bridge and runs `core.shutdown()` after the Tauri
+  event loop exits.
+- `src/commands_update.rs` - GitHub Releases update check/install commands and
+  progress events.
+- `src/events.rs` - forwards every `EventEnvelope` from the core broadcast bus
+  to the renderer as `strandis://event`; `Lagged` keeps the loop alive and
+  `Closed` stops it.
+- `src/commands_host.rs` - host lifecycle and network diagnostics commands.
+- `src/commands_settings.rs` - settings, saved hosts and history commands.
+- `src/commands_client.rs` - client session, input, stream configuration and
+  binary video channel commands.
+- `build.rs` - resolves the GitHub repository slug compiled into the binary.
+- `capabilities/default.json` - capability for window `main` only.
+- `tauri.conf.json` - single `main` window (1280x820, min 960x640, centered,
+  resizable), strict CSP, `withGlobalTauri: false`, NSIS bundle, updater
+  public key.
+
+All command arguments are mapped from renderer camelCase keys to Rust
+snake_case parameters by Tauri's default argument renaming.
+
+## Auto-updates (GitHub Releases)
+
+Updates use `tauri-plugin-updater = "=2.14.1"` with GitHub Releases. The
+update endpoint is compiled into the binary and never supplied by the
+renderer:
+
+`https://github.com/<owner>/<repository>/releases/latest/download/latest.json`
+
+The repository slug defaults to `MerinHolt/Strandis`. Override it at build
+time with `STRANDIS_GITHUB_REPO=owner/repo`; `build.rs` trims the value and
+emits `cargo:rerun-if-env-changed=STRANDIS_GITHUB_REPO`. An invalid or empty
+slug makes update checks fail with `updateCheckFailed`.
+
+Two app commands are exposed to the renderer (both take no arguments):
+
+- `update_check() -> UpdateInfo` - `{ currentVersion, latestVersion,
+  available, notes, publishedAt, repository }`. When no update is available,
+  `available` is `false`, `latestVersion` equals `currentVersion`, and
+  `notes`/`publishedAt` are `null`.
+- `update_install()` - checks again, downloads, verifies the minisign
+  signature through the plugin, installs, and restarts the app. On Windows
+  the plugin launches the NSIS installer and exits the current process; on
+  other targets the command requests an app restart before returning.
+
+Errors use `StrandisError` with codes `updateCheckFailed` (check, network,
+manifest/config failures) and `updateInstallFailed` (download, signature,
+install failures; also `No update is available.` when nothing is pending).
+
+While downloading, the backend emits `strandis://update-progress` with
+`{ downloadedBytes, totalBytes }` (`totalBytes` is `null` when the server
+does not send `Content-Length`). Events are throttled to roughly one every
+150 ms and a final event is always emitted when the download finishes.
+
+The updater plugin's own IPC commands (`plugin:updater|*`) are not permitted
+in any capability, so the webview can only trigger updates through those two
+commands and cannot pass URLs or file paths.
+
+## Capabilities and CSP
+
+The only capability is `default`, scoped to window `main`, with permissions
+`core:default` and `core:event:default` (needed for `listen('strandis://event')`
+and `listen('strandis://update-progress')`). No updater, fs, shell, http or
+opener permissions are granted.
+
+CSP:
+
+```
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+```
+
+There is no API that accepts filesystem paths or update URLs from the
+renderer.
+
+## Command surface
+
+Update: `update_check`, `update_install`.
+
+Host: `host_get_status`, `host_start`, `host_stop`, `host_set_control`,
+`host_reset_limiter`, `host_approve`, `host_rotate_password`,
+`network_diagnostics`.
+
+Settings and data: `settings_get`, `settings_save`,
+`settings_set_permanent_password`, `settings_clear_permanent_password`,
+`hosts_list`, `hosts_save`, `hosts_remove`, `hosts_reset_trust`, `history_list`,
+`history_clear`.
+
+Client: `client_get_status`, `client_connect`, `client_confirm_trust`,
+`client_submit_auth`, `client_cancel_connect`, `client_disconnect`,
+`client_send_input`, `client_configure_stream`, `client_subscribe_video`.
+
+`client_subscribe_video` takes a `Channel<InvokeResponseBody>`; every frame is
+sent as raw bytes `[8-byte LE unix micros][JPEG]`, exactly as `strandis-core`
+produces it.
+
+## Verification
+
+```powershell
+. .\tools\env.ps1
+cargo fmt --all -- --check
+cargo clippy -p strandis-desktop --all-targets -- -D warnings
+cargo test -p strandis-desktop
+powershell -ExecutionPolicy Bypass -File tools\check-invariants.ps1
+cargo build -p strandis-desktop
+```

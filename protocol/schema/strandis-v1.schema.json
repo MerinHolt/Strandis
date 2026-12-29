@@ -1,0 +1,423 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:strandis:protocol:v1:schema",
+  "title": "Strandis Protocol v1 JSON messages",
+  "description": "Draft 2020-12 schema for known Strandis v1 JSON control messages and input events. Framing ([kind u8][length u32 BE][payload]), transport, state machines and byte limits are normative in docs/PROTOCOL.md. Unknown fields are ignored (additionalProperties is true everywhere). Unknown post-auth message types and unknown input event tags are ignored by implementations and are therefore not covered by this schema. JSON Schema cannot express UTF-8 byte limits or whole-frame byte limits, so x-maxUtf8Bytes and x-maxFramePayloadBytes annotations are informative for implementers and not enforcement. Optional fields may be omitted or null. uint64 values must be parsed as unsigned 64-bit integers, never as floating point.",
+  "x-maxPreAuthJsonBytes": 4096,
+  "x-maxPostAuthJsonBytes": 65536,
+  "$defs": {
+    "protocolVersion": {
+      "type": "integer",
+      "const": 1,
+      "description": "Protocol version is 1."
+    },
+    "uint32": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "uint64": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "normalizedCoord": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535,
+      "description": "Normalized coordinate 0..65535 within the captured primary-monitor frame."
+    },
+    "hostName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "1..=64 Unicode scalar values. Display label only; no username or OS detail."
+    },
+    "clientName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "1..=64 Unicode scalar values."
+    },
+    "optionalMessage": {
+      "type": ["string", "null"],
+      "maxLength": 256,
+      "description": "Optional diagnostic text, 0..=256 Unicode scalar values; senders omit or null when absent."
+    },
+    "optionalReason": {
+      "type": ["string", "null"],
+      "maxLength": 128,
+      "description": "Optional streamState reason, 0..=128 Unicode scalar values; senders omit or null when absent."
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["control"],
+      "properties": {
+        "control": {
+          "type": "boolean",
+          "description": "When false, video continues but all input events are rejected/dropped."
+        }
+      }
+    },
+    "streamRequest": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["maxWidth", "maxFps", "quality"],
+      "properties": {
+        "maxWidth": {
+          "type": "integer",
+          "minimum": 640,
+          "maximum": 2560,
+          "multipleOf": 2
+        },
+        "maxFps": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 24
+        },
+        "quality": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 85
+        }
+      },
+      "description": "Requested stream settings. Defaults: maxWidth=1600, maxFps=15, quality=55."
+    },
+    "streamEffective": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["width", "height", "fps", "quality"],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 2560,
+          "multipleOf": 2
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 8192,
+          "multipleOf": 2
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 24
+        },
+        "quality": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 85
+        }
+      },
+      "description": "Authoritative effective stream settings currently used by the host; even dimensions; no upscaling."
+    },
+    "pointerMoveEvent": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["event", "x", "y"],
+      "properties": {
+        "event": { "const": "pointerMove" },
+        "x": { "$ref": "#/$defs/normalizedCoord" },
+        "y": { "$ref": "#/$defs/normalizedCoord" }
+      }
+    },
+    "pointerButtonEvent": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["event", "x", "y", "button", "pressed"],
+      "properties": {
+        "event": { "const": "pointerButton" },
+        "x": { "$ref": "#/$defs/normalizedCoord" },
+        "y": { "$ref": "#/$defs/normalizedCoord" },
+        "button": { "type": "string", "enum": ["left", "right", "middle"] },
+        "pressed": { "type": "boolean" }
+      }
+    },
+    "wheelEvent": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["event", "x", "y", "deltaX", "deltaY"],
+      "properties": {
+        "event": { "const": "wheel" },
+        "x": { "$ref": "#/$defs/normalizedCoord" },
+        "y": { "$ref": "#/$defs/normalizedCoord" },
+        "deltaX": { "type": "integer", "minimum": -1200, "maximum": 1200 },
+        "deltaY": { "type": "integer", "minimum": -1200, "maximum": 1200 }
+      },
+      "description": "Wheel deltas use Windows WHEEL_DELTA units: 120 per notch; positive Y scrolls up/away, positive X scrolls right; range -1200..=1200."
+    },
+    "keyEvent": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["event", "code", "action"],
+      "properties": {
+        "event": { "const": "key" },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9]+$",
+          "description": "W3C UI Events code; known v1 values are listed in protocol/keymap.json. Unknown codes are ignored by the host."
+        },
+        "action": { "type": "string", "enum": ["down", "up"] }
+      }
+    },
+    "textEvent": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["event", "text"],
+      "properties": {
+        "event": { "const": "text" },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "x-maxUtf8Bytes": 1024,
+          "description": "1..=1024 UTF-8 bytes; injected as Unicode via KEYEVENTF_UNICODE. Entire input JSON frame must remain <=4096 bytes."
+        }
+      }
+    },
+    "inputEvent": {
+      "oneOf": [
+        { "$ref": "#/$defs/pointerMoveEvent" },
+        { "$ref": "#/$defs/pointerButtonEvent" },
+        { "$ref": "#/$defs/wheelEvent" },
+        { "$ref": "#/$defs/keyEvent" },
+        { "$ref": "#/$defs/textEvent" }
+      ]
+    },
+    "hello": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "protocolVersion", "hostName", "authMode"],
+      "properties": {
+        "type": { "const": "hello" },
+        "protocolVersion": { "$ref": "#/$defs/protocolVersion" },
+        "hostName": { "$ref": "#/$defs/hostName" },
+        "authMode": { "type": "string", "enum": ["password", "approval"] }
+      },
+      "description": "Server->client, pre-auth. First frame sent by the server after TLS handshake. authMode=approval means no password and the host operator must Allow/Deny."
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "protocolVersion", "clientName"],
+      "properties": {
+        "type": { "const": "auth" },
+        "protocolVersion": { "$ref": "#/$defs/protocolVersion" },
+        "password": {
+          "type": ["string", "null"],
+          "maxLength": 256,
+          "x-maxUtf8Bytes": 256,
+          "description": "Optional; omitted/null in approval mode. 0..=256 UTF-8 bytes (x-maxUtf8Bytes). For session passwords, host normalizes ASCII spaces/hyphens and ASCII case before constant-time comparison."
+        },
+        "clientName": { "$ref": "#/$defs/clientName" }
+      },
+      "description": "Client->server, pre-auth. Sent only after hello version check and required trust confirmation."
+    },
+    "approvalPending": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "approvalPending" }
+      },
+      "description": "Server->client, pre-auth. Host operator must Allow or Deny; followed by authOk or authErr."
+    },
+    "authOk": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "protocolVersion", "sessionId", "permissions", "stream"],
+      "properties": {
+        "type": { "const": "authOk" },
+        "protocolVersion": { "$ref": "#/$defs/protocolVersion" },
+        "sessionId": { "$ref": "#/$defs/uint32" },
+        "permissions": { "$ref": "#/$defs/permissions" },
+        "stream": { "$ref": "#/$defs/streamRequest" }
+      },
+      "description": "Server->client. Authentication succeeded; session becomes Active."
+    },
+    "authErr": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "code"],
+      "properties": {
+        "type": { "const": "authErr" },
+        "code": {
+          "type": "string",
+          "enum": [
+            "unsupportedVersion",
+            "busy",
+            "locked",
+            "invalidCredentials",
+            "approvalDenied",
+            "protocolError",
+            "internalError",
+            "timeout"
+          ]
+        },
+        "message": { "$ref": "#/$defs/optionalMessage" },
+        "retryAfterMs": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 30000,
+          "description": "Required and non-null when code=locked; remaining lock time in milliseconds."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "code": { "const": "locked" } },
+            "required": ["code"]
+          },
+          "then": {
+            "required": ["retryAfterMs"],
+            "properties": {
+              "retryAfterMs": { "type": "integer", "minimum": 1, "maximum": 30000 }
+            }
+          },
+          "else": {
+            "properties": {
+              "retryAfterMs": { "type": "null" }
+            }
+          }
+        }
+      ],
+      "description": "Server->client, before authOk only. Always closes the connection. retryAfterMs is required and 1..=30000 when code=locked, and must be omitted or null for every other code."
+    },
+    "configureStream": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "maxWidth", "maxFps", "quality"],
+      "properties": {
+        "type": { "const": "configureStream" }
+      },
+      "allOf": [{ "$ref": "#/$defs/streamRequest" }],
+      "description": "Client->server, post-auth. Host sends streamState in response; effective values may differ."
+    },
+    "streamState": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "state", "requested", "effective"],
+      "properties": {
+        "type": { "const": "streamState" },
+        "state": { "type": "string", "enum": ["running", "paused", "stopped", "error"] },
+        "requested": { "$ref": "#/$defs/streamRequest" },
+        "effective": { "$ref": "#/$defs/streamEffective" },
+        "reason": { "$ref": "#/$defs/optionalReason" }
+      },
+      "description": "Server->client, post-auth. Authoritative stream state; sent after authOk before any video, after configureStream, and on every change/adaptation."
+    },
+    "permissionUpdate": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "permissions"],
+      "properties": {
+        "type": { "const": "permissionUpdate" },
+        "permissions": { "$ref": "#/$defs/permissions" }
+      },
+      "description": "Server->client, post-auth, host-authoritative. On control=false the host immediately releases all held keys/buttons."
+    },
+    "ping": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "id", "clientTimeMs"],
+      "properties": {
+        "type": { "const": "ping" },
+        "id": { "$ref": "#/$defs/uint32" },
+        "clientTimeMs": { "$ref": "#/$defs/uint64" }
+      },
+      "description": "Client->server, post-auth, every 5 s while Active."
+    },
+    "pong": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "id", "clientTimeMs"],
+      "properties": {
+        "type": { "const": "pong" },
+        "id": { "$ref": "#/$defs/uint32" },
+        "clientTimeMs": { "$ref": "#/$defs/uint64" }
+      },
+      "description": "Server->client, post-auth. Echoes the ping id and clientTimeMs."
+    },
+    "streamStats": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "framesReceived", "framesDropped", "bytesReceived", "decodeMsAvg", "rttMs"],
+      "properties": {
+        "type": { "const": "streamStats" },
+        "framesReceived": { "$ref": "#/$defs/uint64" },
+        "framesDropped": { "$ref": "#/$defs/uint64" },
+        "bytesReceived": { "$ref": "#/$defs/uint64" },
+        "decodeMsAvg": { "$ref": "#/$defs/uint32" },
+        "rttMs": { "$ref": "#/$defs/uint32" }
+      },
+      "description": "Client->server, post-auth, every 500 ms while Active. Cumulative counters start at authOk."
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "events"],
+      "properties": {
+        "type": { "const": "input" },
+        "events": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/inputEvent" }
+        }
+      },
+      "x-maxFramePayloadBytes": 4096,
+      "description": "Client->server, post-auth. Batch of 1..=64 known input events; entire JSON payload <=4096 bytes. Unknown event tags are ignored; malformed known events are protocolError. Ignored/dropped when permissions.control=false."
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "code"],
+      "properties": {
+        "type": { "const": "error" },
+        "code": { "type": "string", "enum": ["protocolError", "permissionDenied", "internalError"] },
+        "message": { "$ref": "#/$defs/optionalMessage" }
+      },
+      "description": "Server->client, post-auth. protocolError and internalError are fatal (server closes); permissionDenied is non-fatal and informational."
+    },
+    "bye": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "bye" }
+      },
+      "description": "Client->server, post-auth optional graceful disconnect."
+    },
+    "clientMessage": {
+      "oneOf": [
+        { "$ref": "#/$defs/auth" },
+        { "$ref": "#/$defs/configureStream" },
+        { "$ref": "#/$defs/streamStats" },
+        { "$ref": "#/$defs/input" },
+        { "$ref": "#/$defs/ping" },
+        { "$ref": "#/$defs/bye" }
+      ]
+    },
+    "serverMessage": {
+      "oneOf": [
+        { "$ref": "#/$defs/hello" },
+        { "$ref": "#/$defs/approvalPending" },
+        { "$ref": "#/$defs/authOk" },
+        { "$ref": "#/$defs/authErr" },
+        { "$ref": "#/$defs/streamState" },
+        { "$ref": "#/$defs/permissionUpdate" },
+        { "$ref": "#/$defs/pong" },
+        { "$ref": "#/$defs/error" }
+      ]
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/clientMessage" },
+    { "$ref": "#/$defs/serverMessage" }
+  ]
+}

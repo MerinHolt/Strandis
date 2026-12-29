@@ -1,0 +1,27 @@
+{
+  "fixtureVersion": 1,
+  "protocolVersion": 1,
+  "description": "Synthetic SHA-256 leaf-certificate fingerprints and expected safety codes. Safety code = first 8 bytes of SHA-256(cert DER), uppercase hex, grouped as 4-4-4-4. Fingerprint = full 32-byte SHA-256 as 64 lowercase hex characters.",
+  "vectors": [
+    {
+      "name": "all_zero_bytes_leading_zero",
+      "fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
+      "safetyCode": "0000-0000-0000-0000"
+    },
+    {
+      "name": "sequential_bytes",
+      "fingerprint": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "safetyCode": "0001-0203-0405-0607"
+    },
+    {
+      "name": "deadbeef_cafebabe_uppercase",
+      "fingerprint": "deadbeefcafebabe0123456789abcdef00112233445566778899aabbccddeeff",
+      "safetyCode": "DEAD-BEEF-CAFE-BABE"
+    },
+    {
+      "name": "all_hex_digits",
+      "fingerprint": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "safetyCode": "0123-4567-89AB-CDEF"
+    }
+  ]
+}

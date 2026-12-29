@@ -1,0 +1,30 @@
+# Repository line-ending policy for deterministic checkouts on Windows and Linux.
+# Normalize all text files to LF in the repository by default.
+* text=auto
+
+# Shell scripts, Gradle wrapper, and source/config files use LF in the working tree.
+*.sh text eol=lf
+gradlew text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.rs text eol=lf
+*.kt text eol=lf
+*.kts text eol=lf
+*.ts text eol=lf
+*.vue text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.ps1 text eol=lf
+*.sig text eol=lf
+
+# Windows batch files use CRLF in the working tree.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files are stored without normalization.
+*.ico binary
+*.png binary
+*.jar binary
+*.p12 binary
+*.apk binary
+*.exe binary

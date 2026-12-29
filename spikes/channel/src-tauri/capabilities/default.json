@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Minimal capability for the channel spike main window: core defaults only, no fs/shell/http plugins.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

@@ -1,0 +1,43 @@
+# Local toolchains, caches and temp space (kept on P:, never committed)
+.toolchains/
+.tmp/
+.secrets/
+
+# Signing material outside .secrets/
+*.p12
+*.jks
+*.keystore
+keystore.properties
+
+# Release workflow staging and generated notes
+desktop-release/
+release-notes.md
+
+# Rust build output
+target/
+
+# Node
+node_modules/
+dist/
+desktop/dist/
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/app/build/
+android/build/
+android/local.properties
+
+# Tauri generated files
+desktop/src-tauri/gen/
+
+# Logs
+*.log
+
+# OS junk
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.swp
+*~
