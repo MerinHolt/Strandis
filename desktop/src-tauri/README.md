@@ -70,7 +70,8 @@ commit the private key.
 - `src/shell_state.rs` - shared host/prevent-sleep state that drives `KeepAwake`.
 - `src/tray.rs` - system tray icon, Russian menu and tray action mapping.
 - `build.rs` - resolves the GitHub repository slug compiled into the binary.
-- `capabilities/default.json` - capability for window `main` only.
+- `capabilities/default.json` - capability for window `main` only:
+  `core:event:allow-listen` and `core:event:allow-unlisten`.
 - `tauri.conf.json` - single `main` window (1280x820, min 960x640, centered,
   resizable), strict CSP, `withGlobalTauri: false`, NSIS bundle, updater
   public key.
@@ -154,10 +155,14 @@ without a tray icon.
 
 ## Capabilities and CSP
 
-The only capability is `default`, scoped to window `main`, with permissions
-`core:default` and `core:event:default` (needed for `listen('strandis://event')`
-and `listen('strandis://update-progress')`). No updater, fs, shell, http or
-opener permissions are granted.
+The only capability is `default`, scoped to window `main`, with exactly two
+permissions: `core:event:allow-listen` and `core:event:allow-unlisten`. They cover
+`listen('strandis://event')` and `listen('strandis://update-progress')` plus the
+matching `unlisten` calls. Everything else the renderer does is a custom `invoke`
+command or a `Channel`, which need no capability. Neither `core:default` nor
+`core:event:default` is granted: there are no updater, fs, shell, http or opener
+permissions, and no window, webview, app, menu, tray or path core commands are
+available to the webview.
 
 CSP:
 

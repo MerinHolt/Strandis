@@ -144,7 +144,7 @@ Configure these under **Settings -> Secrets and variables -> Actions** of the pu
 | `ANDROID_KEY_ALIAS` | Key alias (`STRANDIS_KEY_ALIAS`) | `.secrets/android/release-signing.properties` |
 | `ANDROID_KEY_PASSWORD` | Key password (`STRANDIS_KEY_PASSWORD`) | `.secrets/android/release-signing.properties` |
 
-The minisign public key corresponding to `TAURI_SIGNING_PRIVATE_KEY` must match `plugins.updater.pubkey` in `desktop/src-tauri/tauri.conf.json` and the pinned fingerprint checked by `.github/scripts/verify-minisign.mjs` (see "Release verification pins" below). The updater plugin's IPC permissions (`updater:*`) are not exposed in `desktop/src-tauri/capabilities/default.json`: the renderer may only call the app's own `update_check` and `update_install` Rust commands, and it never passes URLs or file paths; those are resolved on the Rust side.
+The minisign public key corresponding to `TAURI_SIGNING_PRIVATE_KEY` must match `plugins.updater.pubkey` in `desktop/src-tauri/tauri.conf.json` and the pinned fingerprint checked by `.github/scripts/verify-minisign.mjs` (see "Release verification pins" below). The updater plugin's IPC permissions (`updater:*`) are not exposed in `desktop/src-tauri/capabilities/default.json`: that capability grants only `core:event:allow-listen` and `core:event:allow-unlisten`, so the renderer may only call the app's own `update_check` and `update_install` Rust commands, and it never passes URLs or file paths; those are resolved on the Rust side.
 
 ### Creating the secrets with the GitHub CLI
 

@@ -27,6 +27,11 @@ const autostartDisabled = computed(
 const preventSleepDisabled = computed(() => settingsUnavailable.value);
 const autostartBusyState = computed(() => autostartBusy.value || autostartLoading.value);
 
+const offlineNote = computed(() =>
+  coreOffline.value
+    ? 'Нет связи с локальным ядром Strandis. Настройки интеграции недоступны до восстановления связи.'
+    : 'Настройки Strandis ещё не загружены или недоступны. Параметры интеграции временно отключены.',
+);
 const offlineDescription = computed(() => (settingsUnavailable.value ? offlineNoteId : undefined));
 const autostartDescribedBy = computed(() => {
   const ids: string[] = [];
@@ -128,7 +133,7 @@ onMounted(() => {
 
     <p v-if="settingsUnavailable" :id="offlineNoteId" class="note note--warn" role="alert">
       <Icon class="note__icon" name="alert" :size="16" />
-      <span>Нет связи с локальным ядром Strandis. Настройки интеграции недоступны до восстановления связи.</span>
+      <span>{{ offlineNote }}</span>
     </p>
 
     <div class="system-card__rows">

@@ -52,8 +52,12 @@ object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 ```
 
 `style-src 'unsafe-inline'` is required only for dynamic inline `style` attributes (canvas
-aspect-fit sizing, progress widths). The shell also needs `core:event:default` permission so the
-renderer can call `listen('strandis://event')` and `listen('strandis://update-progress')`.
+aspect-fit sizing, progress widths). The shell capability must grant
+`core:event:allow-listen` and `core:event:allow-unlisten` so the renderer can subscribe to
+`strandis://event` and `strandis://update-progress` and release both listeners. Nothing else is
+needed: every other call is a custom `invoke` command or a `Channel`, which require no capability,
+and the renderer uses no other plugin commands and no core window, webview, app, menu, tray or path
+commands.
 
 ## Structure
 
@@ -177,9 +181,11 @@ interface StrandisError {
 
 ### Event stream
 
-- One core-event listener: `listen<StrandisEvent>('strandis://event', ...)` — permission
-  `core:event:default`. (Update progress uses a separate `strandis://update-progress` listener in
-  `apiUpdate.ts`.)
+- One core-event listener: `listen<StrandisEvent>('strandis://event', ...)` — permissions
+  `core:event:allow-listen` and `core:event:allow-unlisten` (used when the listener is dropped).
+  (Update progress uses a separate `strandis://update-progress` listener in `apiUpdate.ts`, with
+  the same two permissions.) `core:default` and `core:event:default` are not granted; custom
+  `invoke` commands and `Channel` subscriptions need no capability.
 - Envelope:
 
 ```ts
